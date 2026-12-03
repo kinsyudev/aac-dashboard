@@ -31,7 +31,10 @@ import {
   RecipeLegend,
 } from "~/component/recipe-breakdown";
 import { StatCard } from "~/component/stat-card";
-import { pickCheapestCraft } from "~/lib/craft-helpers";
+import {
+  pickCheapestCraft,
+  shouldExpandBreakdownMaterial,
+} from "~/lib/craft-helpers";
 import { canCraftProcGlowing } from "~/lib/glowing-crafts";
 import { resolveDelphinadManaSealName } from "~/lib/mana-seal";
 import { buildMetaTags, buildPageTitle, getItemIconUrl } from "~/lib/metadata";
@@ -1330,6 +1333,7 @@ function SimulatorDetail() {
               key={mainCraft.craft.id}
               entry={mainCraft}
               itemId={item.id}
+              ancestorItemIds={new Set([item.id])}
               priceMap={priceMap}
               overrideMap={overrideMap}
               proficiencyMap={proficiencyMap}
@@ -1389,10 +1393,13 @@ function SimulatorCraftBreakdown({
   onSavePriceOverride,
   collapsedCraftIds,
   toggleCollapsed,
+  ancestorItemIds,
   depth = 0,
 }: {
   entry: CraftEntry;
   itemId: number;
+  /** Items already expanded above this card, so a recipe loop is shown once instead of forever. */
+  ancestorItemIds: ReadonlySet<number>;
   priceMap: PriceMap;
   overrideMap: OverrideMap;
   proficiencyMap: ProficiencyMap;
@@ -1610,7 +1617,8 @@ function SimulatorCraftBreakdown({
                   {mode === "craft" &&
                     isCraftable &&
                     !isForcedAuctionHouseMaterial(item) &&
-                    subEntry && (
+                    subEntry &&
+                    (shouldExpandBreakdownMaterial(item.id, ancestorItemIds) ? (
                       <li className="border-muted-foreground/20 my-0.5 ml-3 border-l-2 pl-3">
                         <SimulatorCraftBreakdown
                           entry={subEntry}
@@ -1624,10 +1632,18 @@ function SimulatorCraftBreakdown({
                           onSavePriceOverride={onSavePriceOverride}
                           collapsedCraftIds={collapsedCraftIds}
                           toggleCollapsed={toggleCollapsed}
+                          ancestorItemIds={
+                            new Set([...ancestorItemIds, item.id])
+                          }
                           depth={depth + 1}
                         />
                       </li>
-                    )}
+                    ) : (
+                      <li className="text-muted-foreground my-0.5 ml-3 pl-3 text-xs">
+                        Recipe loops back to {item.name}, which is already
+                        crafted above.
+                      </li>
+                    ))}
                 </Fragment>
               );
             })}
