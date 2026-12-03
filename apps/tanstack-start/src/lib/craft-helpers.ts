@@ -47,3 +47,15 @@ export function pickCheapestCraft<T extends EntryWithMaterials>(
     return getProducedAmount(entry) < getProducedAmount(best) ? entry : best;
   }, firstEntry);
 }
+
+/**
+ * Whether a recipe tree should expand a crafted material under its parent. Price data can make
+ * the cheapest recipes loop (e.g. Archeum Essence from Crystal, Crystal from Essence); expanding
+ * an item that is already an ancestor would render forever and freeze the tab.
+ */
+export function shouldExpandBreakdownMaterial(
+  itemId: number,
+  ancestorItemIds: ReadonlySet<number>,
+): boolean {
+  return !ancestorItemIds.has(itemId);
+}
