@@ -135,6 +135,160 @@ export function getSimulationChain<T extends CraftEntryLike>(
   };
 }
 
+/**
+ * Per-call memo for deepCraftCost. Costs depend on the visited path only through items the
+ * recursion can actually reach, so the key is the item plus the visited items in its reach.
+ * Without this, picking the cheapest recipe re-walks every recipe path from scratch, which
+ * grows exponentially on trees with alternative recipes or conversion loops (and froze the
+ * simulator tab).
+ */
+interface CostContext {
+  memo: Map<string, number>;
+  reach: Map<number, Set<number>>;
+}
+
+// Reachable-item sets only depend on the recipe graph, so they are shared across calls.
+const reachCache = new WeakMap<object, Map<number, Set<number>>>();
+
+function createCostContext(subcraftMap: object): CostContext {
+  let reach = reachCache.get(subcraftMap);
+  if (!reach) {
+    reach = new Map();
+    reachCache.set(subcraftMap, reach);
+  }
+  return { memo: new Map(), reach };
+}
+
+/** Every material id the cost recursion could look at below itemId. */
+function getReachableItems<T extends CraftEntryLike>(
+  itemId: number,
+  subcraftMap: SubcraftMap<T>,
+  ctx: CostContext,
+): Set<number> {
+  const cached = ctx.reach.get(itemId);
+  if (cached) return cached;
+
+  const reachable = new Set<number>();
+  const expanded = new Set<number>();
+  const stack = [itemId];
+  for (let current = stack.pop(); current != null; current = stack.pop()) {
+    if (expanded.has(current)) continue;
+    expanded.add(current);
+    for (const entry of subcraftMap[current] ?? []) {
+      for (const { item } of entry.materials) {
+        reachable.add(item.id);
+        if (subcraftMap[item.id]?.length && !expanded.has(item.id)) {
+          stack.push(item.id);
+        }
+      }
+    }
+  }
+
+  ctx.reach.set(itemId, reachable);
+  return reachable;
+}
+
+function entryUnitCost<T extends CraftEntryLike>(
+  entry: T,
+  itemId: number,
+  subcraftMap: SubcraftMap<T>,
+  priceMap: PriceMap,
+  overrideMap: OverrideMap,
+  modes: CraftModeMap,
+  visited: ReadonlySet<number>,
+  ctx: CostContext,
+): number {
+  const produced =
+    entry.products.find((product) => product.item.id === itemId)?.amount ?? 1;
+
+  let childVisited: Set<number> | null = null;
+  const batchCost = entry.materials.reduce((sum, { item, amount }) => {
+    const subEntries = subcraftMap[item.id];
+    const mode = modes[item.id] ?? "craft";
+    let unitCost: number;
+    if (
+      subEntries?.length &&
+      mode === "craft" &&
+      !isForcedAuctionHouseMaterial(item) &&
+      !visited.has(item.id)
+    ) {
+      childVisited ??= new Set([...visited, itemId]);
+      unitCost = memoDeepCraftCost(
+        item.id,
+        subcraftMap,
+        priceMap,
+        overrideMap,
+        modes,
+        childVisited,
+        ctx,
+      );
+    } else {
+      unitCost = getItemPrice(item.id, priceMap, overrideMap);
+    }
+
+    return sum + unitCost * amount;
+  }, 0);
+
+  return batchCost / produced;
+}
+
+function memoDeepCraftCost<T extends CraftEntryLike>(
+  itemId: number,
+  subcraftMap: SubcraftMap<T>,
+  priceMap: PriceMap,
+  overrideMap: OverrideMap,
+  modes: CraftModeMap,
+  visited: ReadonlySet<number>,
+  ctx: CostContext,
+): number {
+  if (visited.has(itemId)) return getItemPrice(itemId, priceMap, overrideMap);
+
+  const entries = subcraftMap[itemId];
+  if (!entries?.length) return getItemPrice(itemId, priceMap, overrideMap);
+
+  const reachable = getReachableItems(itemId, subcraftMap, ctx);
+  const relevant: number[] = [];
+  for (const id of visited) {
+    if (reachable.has(id)) relevant.push(id);
+  }
+  const key = `${itemId}|${relevant.sort((a, b) => a - b).join(",")}`;
+  const cached = ctx.memo.get(key);
+  if (cached !== undefined) return cached;
+
+  const nextVisited = new Set(visited);
+  nextVisited.add(itemId);
+
+  let bestCost = Number.POSITIVE_INFINITY;
+  let bestProduced = Number.POSITIVE_INFINITY;
+  for (const entry of entries) {
+    const cost = entryUnitCost(
+      entry,
+      itemId,
+      subcraftMap,
+      priceMap,
+      overrideMap,
+      modes,
+      nextVisited,
+      ctx,
+    );
+    const produced =
+      entry.products.find((product) => product.item.id === itemId)?.amount ??
+      Number.POSITIVE_INFINITY;
+    // Same choice as pickCheapestCraft: lowest unit cost, then the smallest batch.
+    if (
+      entry === entries[0] ||
+      cost < bestCost ||
+      (cost === bestCost && produced < bestProduced)
+    ) {
+      bestCost = cost;
+      bestProduced = produced;
+    }
+  }
+
+  ctx.memo.set(key, bestCost);
+  return bestCost;
+}
+
 export function getCraftEntryUnitCost<T extends CraftEntryLike>(
   entry: T,
   itemId: number,
@@ -142,33 +296,18 @@ export function getCraftEntryUnitCost<T extends CraftEntryLike>(
   priceMap: PriceMap,
   overrideMap: OverrideMap,
   modes: CraftModeMap = {},
-  visited = new Set<number>(),
+  visited: ReadonlySet<number> = new Set<number>(),
 ): number {
-  const produced =
-    entry.products.find((product) => product.item.id === itemId)?.amount ?? 1;
-
-  const batchCost = entry.materials.reduce((sum, { item, amount }) => {
-    const subEntries = subcraftMap[item.id];
-    const mode = modes[item.id] ?? "craft";
-    const unitCost =
-      subEntries?.length &&
-      mode === "craft" &&
-      !isForcedAuctionHouseMaterial(item) &&
-      !visited.has(item.id)
-        ? deepCraftCost(
-            item.id,
-            subcraftMap,
-            priceMap,
-            overrideMap,
-            modes,
-            new Set([...visited, itemId]),
-          )
-        : getItemPrice(item.id, priceMap, overrideMap);
-
-    return sum + unitCost * amount;
-  }, 0);
-
-  return batchCost / produced;
+  return entryUnitCost(
+    entry,
+    itemId,
+    subcraftMap,
+    priceMap,
+    overrideMap,
+    modes,
+    visited,
+    createCostContext(subcraftMap),
+  );
 }
 
 export function deepCraftCost<T extends CraftEntryLike>(
@@ -177,34 +316,16 @@ export function deepCraftCost<T extends CraftEntryLike>(
   priceMap: PriceMap,
   overrideMap: OverrideMap,
   modes: CraftModeMap = {},
-  visited = new Set<number>(),
+  visited: ReadonlySet<number> = new Set<number>(),
 ): number {
-  if (visited.has(itemId)) return getItemPrice(itemId, priceMap, overrideMap);
-  visited.add(itemId);
-
-  const entries = subcraftMap[itemId];
-  if (!entries?.length) return getItemPrice(itemId, priceMap, overrideMap);
-
-  const entry = pickCheapestCraft(entries, itemId, (candidate, productItemId) =>
-    getCraftEntryUnitCost(
-      candidate,
-      productItemId,
-      subcraftMap,
-      priceMap,
-      overrideMap,
-      modes,
-      new Set(visited),
-    ),
-  );
-
-  return getCraftEntryUnitCost(
-    entry,
+  return memoDeepCraftCost(
     itemId,
     subcraftMap,
     priceMap,
     overrideMap,
     modes,
-    new Set(visited),
+    visited,
+    createCostContext(subcraftMap),
   );
 }
 
@@ -216,14 +337,17 @@ export function pickCheapestCraftForItem<T extends CraftEntryLike>(
   overrideMap: OverrideMap,
   modes: CraftModeMap = {},
 ): T {
+  const ctx = createCostContext(subcraftMap);
   return pickCheapestCraft(entries, itemId, (entry, productItemId) =>
-    getCraftEntryUnitCost(
+    entryUnitCost(
       entry,
       productItemId,
       subcraftMap,
       priceMap,
       overrideMap,
       modes,
+      new Set<number>(),
+      ctx,
     ),
   );
 }
