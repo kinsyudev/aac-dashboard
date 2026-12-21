@@ -9,6 +9,7 @@
     "sync-items:refresh-crafts": "pnpm with-env tsx src/sync-items.ts --refresh-crafts",
     "sync-items:full-refresh": "pnpm with-env tsx src/sync-items.ts --full-refresh",
     "sync-items:notify-new": "pnpm with-env tsx src/sync-items.ts --notify-new-items",
+    "export-craft-proficiencies": "pnpm with-env tsx src/export-craft-proficiencies.ts",
     "classify-proficiencies": "pnpm with-env tsx src/classify-proficiencies.ts",
     "fix-handicraft-lunagems": "pnpm with-env tsx src/fix-handicraft-lunagems.ts",
     "fix-machining-mana-seals": "pnpm with-env tsx src/fix-machining-mana-seals.ts",
