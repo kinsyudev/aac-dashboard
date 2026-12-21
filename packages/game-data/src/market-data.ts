@@ -2,13 +2,15 @@
 // Nothing is stored on our side: responses are only held in memory for as
 // long as the API's own Cache-Control header allows.
 
-const AUCTION_HISTORY_URL = "https://aa-classic.com/api/game/auction/history";
+import {
+  AA_CLASSIC_BASE_URL,
+  JsonCache,
+  mapWithConcurrency,
+} from "./http-cache";
+
 const COPPER_PER_GOLD = 10_000;
-const FALLBACK_MAX_AGE_MS = 10 * 60 * 1000;
 const MAX_CACHED_ITEMS = 5_000;
 const FETCH_CONCURRENCY = 8;
-const FETCH_TIMEOUT_MS = 10_000;
-const FETCH_ATTEMPTS = 3;
 
 export interface AuctionHistoryDay {
   day: string;
@@ -98,128 +100,13 @@ export function latestMarketSnapshot(
   return toMarketHistory(response).at(-1) ?? null;
 }
 
-export function parseMaxAgeMs(cacheControl: string | null) {
-  if (cacheControl && /no-store|no-cache/i.test(cacheControl)) return 0;
-  const match = cacheControl ? /max-age=(\d+)/i.exec(cacheControl) : null;
-  return match ? Number(match[1]) * 1000 : FALLBACK_MAX_AGE_MS;
-}
+const historyCache = new JsonCache<number, AuctionHistoryResponse>(
+  (itemId) => `${AA_CLASSIC_BASE_URL}/api/game/auction/history/${itemId}`,
+  MAX_CACHED_ITEMS,
+);
 
-// --- Fetching with an in-memory HTTP cache ---
-
-interface CacheEntry {
-  value: AuctionHistoryResponse | null;
-  expiresAt: number;
-}
-
-const cache = new Map<number, CacheEntry>();
-const inFlight = new Map<number, Promise<AuctionHistoryResponse | null>>();
-
-function readCache(itemId: number) {
-  const entry = cache.get(itemId);
-  if (!entry) return undefined;
-  if (entry.expiresAt <= Date.now()) {
-    cache.delete(itemId);
-    return undefined;
-  }
-  // Re-insert so the Map's order doubles as least-recently-used.
-  cache.delete(itemId);
-  cache.set(itemId, entry);
-  return entry;
-}
-
-function writeCache(itemId: number, entry: CacheEntry) {
-  cache.set(itemId, entry);
-  while (cache.size > MAX_CACHED_ITEMS) {
-    const oldest = cache.keys().next().value;
-    if (oldest === undefined) break;
-    cache.delete(oldest);
-  }
-}
-
-async function requestAuctionHistory(
-  itemId: number,
-): Promise<AuctionHistoryResponse | null> {
-  let lastError: unknown;
-
-  for (let attempt = 1; attempt <= FETCH_ATTEMPTS; attempt++) {
-    try {
-      const response = await fetch(`${AUCTION_HISTORY_URL}/${itemId}`, {
-        headers: { accept: "application/json" },
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      });
-
-      if (response.status === 404) {
-        writeCache(itemId, {
-          value: null,
-          expiresAt: Date.now() + FALLBACK_MAX_AGE_MS,
-        });
-        return null;
-      }
-
-      if (response.status === 429 || response.status >= 500) {
-        throw new Error(`HTTP ${response.status}`);
-      }
-
-      if (!response.ok) {
-        throw Object.assign(new Error(`HTTP ${response.status}`), {
-          retryable: false,
-        });
-      }
-
-      const body = (await response.json()) as AuctionHistoryResponse;
-      writeCache(itemId, {
-        value: body,
-        expiresAt:
-          Date.now() + parseMaxAgeMs(response.headers.get("cache-control")),
-      });
-      return body;
-    } catch (error) {
-      lastError = error;
-      if ((error as { retryable?: boolean }).retryable === false) break;
-      if (attempt < FETCH_ATTEMPTS) {
-        await new Promise((resolve) => setTimeout(resolve, 250 * 2 ** attempt));
-      }
-    }
-  }
-
-  throw lastError;
-}
-
-export async function fetchAuctionHistory(
-  itemId: number,
-): Promise<AuctionHistoryResponse | null> {
-  const cached = readCache(itemId);
-  if (cached) return cached.value;
-
-  const pending = inFlight.get(itemId);
-  if (pending) return pending;
-
-  const request = requestAuctionHistory(itemId).finally(() =>
-    inFlight.delete(itemId),
-  );
-  inFlight.set(itemId, request);
-  return request;
-}
-
-async function mapWithConcurrency<T, R>(
-  values: readonly T[],
-  limit: number,
-  fn: (value: T) => Promise<R>,
-): Promise<R[]> {
-  const results = new Array<R>(values.length);
-  let next = 0;
-
-  async function worker() {
-    while (next < values.length) {
-      const index = next++;
-      results[index] = await fn(values[index] as T);
-    }
-  }
-
-  await Promise.all(
-    Array.from({ length: Math.min(limit, values.length) }, worker),
-  );
-  return results;
+export function fetchAuctionHistory(itemId: number) {
+  return historyCache.get(itemId);
 }
 
 /**

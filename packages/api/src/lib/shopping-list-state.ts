@@ -2,28 +2,29 @@ import { TRPCError } from "@trpc/server";
 
 import type { db } from "@acme/db/client";
 import type { shoppingLists } from "@acme/db/schema";
-import { eq, getTableColumns, inArray } from "@acme/db";
+import type { MarketPrice } from "@acme/game-data";
+import { eq } from "@acme/db";
 import {
-  craftMaterials,
-  craftProducts,
-  crafts,
-  items,
   shoppingListCrafts,
   shoppingListItems,
   shoppingListSources,
 } from "@acme/db/schema";
+import {
+  getCraftIndex,
+  getCrafts,
+  getItemIndex,
+  getLatestPrices,
+  normalizeName,
+} from "@acme/game-data";
 
-import type { MarketPrice } from "./market-data";
-import { getLatestPrices } from "./market-data";
+import type { CraftRow, ItemRow } from "./recipes";
+import { toCraftEntries } from "./recipes";
 
 const MAX_DEPTH = 8;
 const COIN_ITEM_ID = 500;
 const GOLD_PER_COIN = 0.0001;
 type DbClient = typeof db;
 export type DbTx = Parameters<Parameters<DbClient["transaction"]>[0]>[0];
-
-type ItemRow = typeof items.$inferSelect;
-type CraftRow = typeof crafts.$inferSelect;
 
 interface MaterialRow {
   craftId: number;
@@ -341,11 +342,8 @@ function pickCheapestCraft(
   }, firstEntry);
 }
 
-export async function fetchCraftBlueprint(
-  dbClient: DbClient | DbTx,
-  craftId: number,
-) {
-  const blueprintMap = await fetchCraftBlueprintMap(dbClient, [craftId]);
+export async function fetchCraftBlueprint(craftId: number) {
+  const blueprintMap = await fetchCraftBlueprintMap([craftId]);
   const blueprint = blueprintMap.get(craftId);
 
   if (!blueprint) {
@@ -356,15 +354,13 @@ export async function fetchCraftBlueprint(
 }
 
 async function fetchCraftBlueprintMap(
-  dbClient: DbClient | DbTx,
   craftIds: number[],
 ): Promise<Map<number, CraftBlueprint>> {
   const uniqueRootCraftIds = Array.from(new Set(craftIds));
   if (uniqueRootCraftIds.length === 0) return new Map();
 
-  const craftById = new Map<number, CraftRow>();
-  const materialsByCraftId = new Map<number, MaterialRow[]>();
-  const productsByCraftId = new Map<number, ProductRow[]>();
+  const craftIndex = await getCraftIndex();
+  const entryById = new Map<number, CraftEntry>();
   const itemById = new Map<number, ItemRow>();
   const processedCraftIds = new Set<number>();
   let pendingCraftIds = uniqueRootCraftIds;
@@ -379,103 +375,81 @@ async function fetchCraftBlueprintMap(
 
     batchCraftIds.forEach((candidateId) => processedCraftIds.add(candidateId));
 
-    const craftRows = await dbClient
-      .select()
-      .from(crafts)
-      .where(inArray(crafts.id, batchCraftIds));
+    const entries = await toCraftEntries(await getCrafts(batchCraftIds));
+    if (entries.length === 0) continue;
 
-    if (craftRows.length === 0) continue;
-
-    craftRows.forEach((craft) => {
-      craftById.set(craft.id, craft);
-    });
-
-    const resolvedCraftIds = craftRows.map((craft) => craft.id);
-    const [materialRows, productRows] = await Promise.all([
-      dbClient
-        .select({
-          craftId: craftMaterials.craftId,
-          amount: craftMaterials.amount,
-          item: getTableColumns(items),
-        })
-        .from(craftMaterials)
-        .innerJoin(items, eq(items.id, craftMaterials.itemId))
-        .where(inArray(craftMaterials.craftId, resolvedCraftIds)),
-      dbClient
-        .select({
-          craftId: craftProducts.craftId,
-          amount: craftProducts.amount,
-          rate: craftProducts.rate,
-          item: getTableColumns(items),
-        })
-        .from(craftProducts)
-        .innerJoin(items, eq(items.id, craftProducts.itemId))
-        .where(inArray(craftProducts.craftId, resolvedCraftIds)),
-    ]);
-
-    materialRows.forEach((row) => {
-      itemById.set(row.item.id, row.item);
-      const existing = materialsByCraftId.get(row.craftId) ?? [];
-      existing.push(row);
-      materialsByCraftId.set(row.craftId, existing);
-    });
-
-    productRows.forEach((row) => {
-      itemById.set(row.item.id, row.item);
-      const existing = productsByCraftId.get(row.craftId) ?? [];
-      existing.push(row);
-      productsByCraftId.set(row.craftId, existing);
-    });
+    for (const entry of entries) {
+      entryById.set(entry.craft.id, entry);
+      for (const line of [...entry.materials, ...entry.products]) {
+        itemById.set(line.item.id, line.item);
+      }
+    }
 
     const materialItemIds = Array.from(
-      new Set(materialRows.map((row) => row.item.id)),
+      new Set(
+        entries.flatMap((entry) =>
+          entry.materials.map((material) => material.item.id),
+        ),
+      ),
     );
-    if (materialItemIds.length === 0) continue;
 
-    const subcraftRows = await dbClient
-      .select()
-      .from(crafts)
-      .where(inArray(crafts.primaryProductId, materialItemIds));
-
-    pendingCraftIds = subcraftRows
+    pendingCraftIds = materialItemIds
+      .flatMap((itemId) => craftIndex.byPrimaryProductId.get(itemId) ?? [])
       .map((craft) => craft.id)
       .filter((candidateId) => !processedCraftIds.has(candidateId));
   }
 
   const subcraftsByItemId: SubcraftMap = {};
-  for (const craft of craftById.values()) {
-    const producedItemId = craft.primaryProductId;
+  for (const entry of [...entryById.values()].sort(
+    (a, b) => a.craft.id - b.craft.id,
+  )) {
+    const producedItemId = entry.craft.primaryProductId;
     if (producedItemId == null) continue;
 
-    (subcraftsByItemId[producedItemId] ??= []).push({
-      craft,
-      materials: materialsByCraftId.get(craft.id) ?? [],
-      products: productsByCraftId.get(craft.id) ?? [],
-    });
+    (subcraftsByItemId[producedItemId] ??= []).push(entry);
   }
 
   return new Map(
     uniqueRootCraftIds.map((craftId) => {
-      const craft = craftById.get(craftId);
-      if (!craft) {
+      const entry = entryById.get(craftId);
+      if (!entry) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Craft not found." });
       }
 
       return [
         craftId,
         {
-          craft,
+          craft: entry.craft,
           item:
-            craft.primaryProductId != null
-              ? (itemById.get(craft.primaryProductId) ?? null)
+            entry.craft.primaryProductId != null
+              ? (itemById.get(entry.craft.primaryProductId) ?? null)
               : null,
-          materials: materialsByCraftId.get(craftId) ?? [],
-          products: productsByCraftId.get(craftId) ?? [],
+          materials: entry.materials,
+          products: entry.products,
           subcraftsByItemId,
         },
       ] satisfies [number, CraftBlueprint];
     }),
   );
+}
+
+/** The first Item with exactly this name, and the Recipes that produce it. */
+async function findItemAndCraftsByExactName(itemName: string) {
+  const [itemIndex, craftIndex] = await Promise.all([
+    getItemIndex(),
+    getCraftIndex(),
+  ]);
+  const item = (itemIndex.byName.get(normalizeName(itemName)) ?? [])
+    .filter((candidate) => candidate.name === itemName)
+    .sort((a, b) => a.id - b.id)[0];
+  if (!item) return null;
+
+  return {
+    item,
+    crafts: (craftIndex.byPrimaryProductId.get(item.id) ?? []).filter(
+      (craft) => !craft.name.startsWith("trash_"),
+    ),
+  };
 }
 
 function getMatchingAyanadName(name: string): string | null {
@@ -484,7 +458,6 @@ function getMatchingAyanadName(name: string): string | null {
 }
 
 async function resolveAyanadUpgradeBlueprint(
-  dbClient: DbClient | DbTx,
   sourceItem: ItemRow | null,
   craftModeSet: Set<number>,
 ): Promise<CraftBlueprint | null> {
@@ -493,26 +466,12 @@ async function resolveAyanadUpgradeBlueprint(
     : null;
   if (!ayanadItemName) return null;
 
-  const [ayanadItem] = await dbClient
-    .select()
-    .from(items)
-    .where(eq(items.name, ayanadItemName))
-    .limit(1);
-
-  if (!ayanadItem) return null;
-
-  const ayanadCraftRows = await dbClient
-    .select()
-    .from(crafts)
-    .where(eq(crafts.primaryProductId, ayanadItem.id));
-
-  const supportedCrafts = ayanadCraftRows.filter(
-    (craft) => !craft.name.startsWith("trash_"),
-  );
+  const found = await findItemAndCraftsByExactName(ayanadItemName);
+  if (!found) return null;
+  const { item: ayanadItem, crafts: supportedCrafts } = found;
   if (!supportedCrafts.length) return null;
 
   const blueprintMap = await fetchCraftBlueprintMap(
-    dbClient,
     supportedCrafts.map((craft) => craft.id),
   );
   const blueprints = supportedCrafts
@@ -541,31 +500,16 @@ async function resolveAyanadUpgradeBlueprint(
 }
 
 async function resolvePrimaryCraftBlueprintForItemName(
-  dbClient: DbClient | DbTx,
   itemName: string | null,
 ): Promise<CraftBlueprint | null> {
   if (!itemName) return null;
 
-  const [targetItem] = await dbClient
-    .select()
-    .from(items)
-    .where(eq(items.name, itemName))
-    .limit(1);
-
-  if (!targetItem) return null;
-
-  const craftRows = await dbClient
-    .select()
-    .from(crafts)
-    .where(eq(crafts.primaryProductId, targetItem.id));
-
-  const supportedCrafts = craftRows.filter(
-    (craft) => !craft.name.startsWith("trash_"),
-  );
+  const found = await findItemAndCraftsByExactName(itemName);
+  if (!found) return null;
+  const { item: targetItem, crafts: supportedCrafts } = found;
   if (!supportedCrafts.length) return null;
 
   const blueprintMap = await fetchCraftBlueprintMap(
-    dbClient,
     supportedCrafts.map((craft) => craft.id),
   );
 
@@ -766,14 +710,12 @@ function buildSnapshotForSimulatorSource(
 }
 
 async function buildSnapshotForResealSimulatorSource(
-  dbClient: DbClient | DbTx,
   blueprint: CraftBlueprint,
   ayanadBlueprint: CraftBlueprint | null,
   craftModeSet: Set<number>,
   failedRetries: number,
 ): Promise<Snapshot> {
   const manaSealBlueprint = await resolvePrimaryCraftBlueprintForItemName(
-    dbClient,
     resolveDelphinadManaSealName(blueprint.item),
   );
   if (!manaSealBlueprint) {
@@ -840,11 +782,10 @@ async function buildSourceSnapshot(
   source: ShoppingListSourceRow,
   craftModeSet: Set<number>,
 ): Promise<Snapshot> {
-  const blueprint = await fetchCraftBlueprint(tx, source.craftId);
+  const blueprint = await fetchCraftBlueprint(source.craftId);
 
   if (source.sourceType === "simulator") {
     const ayanadBlueprint = await resolveAyanadUpgradeBlueprint(
-      tx,
       blueprint.item,
       craftModeSet,
     );
@@ -858,12 +799,10 @@ async function buildSourceSnapshot(
 
   if (source.sourceType === "resealSimulator") {
     const ayanadBlueprint = await resolveAyanadUpgradeBlueprint(
-      tx,
       blueprint.item,
       craftModeSet,
     );
     return buildSnapshotForResealSimulatorSource(
-      tx,
       blueprint,
       ayanadBlueprint,
       craftModeSet,
@@ -1029,7 +968,6 @@ export async function getComputedUsage(
   const itemUsed = new Map<number, number>();
   const craftUsed = new Map<number, number>();
   const blueprintMap = await fetchCraftBlueprintMap(
-    dbClient,
     craftRows.filter((row) => row.stockCount > 0).map((row) => row.craftId),
   );
 

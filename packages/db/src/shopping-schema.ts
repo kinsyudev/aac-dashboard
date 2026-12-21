@@ -2,7 +2,6 @@ import { relations, sql } from "drizzle-orm";
 import { index, pgEnum, pgTable, primaryKey } from "drizzle-orm/pg-core";
 
 import { user } from "./auth-schema";
-import { crafts, items } from "./game-schema";
 
 export const shoppingListRoleEnum = pgEnum("shopping_list_role", [
   "read",
@@ -44,13 +43,8 @@ export const shoppingListSources = pgTable(
       .notNull()
       .references(() => shoppingLists.id, { onDelete: "cascade" }),
     sourceType: shoppingListSourceTypeEnum().notNull().default("craft"),
-    craftId: t
-      .integer()
-      .notNull()
-      .references(() => crafts.id, { onDelete: "cascade" }),
-    itemId: t.integer().references(() => items.id, {
-      onDelete: "set null",
-    }),
+    craftId: t.integer().notNull(),
+    itemId: t.integer(),
     quantity: t.integer().notNull().default(1),
     position: t.integer().notNull().default(0),
     createdAt: t.timestamp().notNull().defaultNow(),
@@ -72,10 +66,7 @@ export const shoppingListItems = pgTable(
       .uuid()
       .notNull()
       .references(() => shoppingLists.id, { onDelete: "cascade" }),
-    itemId: t
-      .integer()
-      .notNull()
-      .references(() => items.id, { onDelete: "cascade" }),
+    itemId: t.integer().notNull(),
     requiredQuantity: t.integer().notNull().default(0),
     obtainedQuantity: t.integer().notNull().default(0),
     updatedAt: t.timestamp().notNull().defaultNow(),
@@ -93,10 +84,7 @@ export const shoppingListCrafts = pgTable(
       .uuid()
       .notNull()
       .references(() => shoppingLists.id, { onDelete: "cascade" }),
-    craftId: t
-      .integer()
-      .notNull()
-      .references(() => crafts.id, { onDelete: "cascade" }),
+    craftId: t.integer().notNull(),
     requiredCount: t.integer().notNull().default(0),
     completedCount: t.integer().notNull().default(0),
     updatedAt: t.timestamp().notNull().defaultNow(),
@@ -177,14 +165,6 @@ export const shoppingListSourcesRelations = relations(
       fields: [shoppingListSources.shoppingListId],
       references: [shoppingLists.id],
     }),
-    craft: one(crafts, {
-      fields: [shoppingListSources.craftId],
-      references: [crafts.id],
-    }),
-    item: one(items, {
-      fields: [shoppingListSources.itemId],
-      references: [items.id],
-    }),
   }),
 );
 
@@ -195,10 +175,6 @@ export const shoppingListItemsRelations = relations(
       fields: [shoppingListItems.shoppingListId],
       references: [shoppingLists.id],
     }),
-    item: one(items, {
-      fields: [shoppingListItems.itemId],
-      references: [items.id],
-    }),
   }),
 );
 
@@ -208,10 +184,6 @@ export const shoppingListCraftsRelations = relations(
     shoppingList: one(shoppingLists, {
       fields: [shoppingListCrafts.shoppingListId],
       references: [shoppingLists.id],
-    }),
-    craft: one(crafts, {
-      fields: [shoppingListCrafts.craftId],
-      references: [crafts.id],
     }),
   }),
 );

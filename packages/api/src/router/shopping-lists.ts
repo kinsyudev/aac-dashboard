@@ -5,8 +5,6 @@ import { z } from "zod/v4";
 import type { db } from "@acme/db/client";
 import { and, asc, desc, eq, sql } from "@acme/db";
 import {
-  crafts,
-  items,
   shoppingListCrafts,
   shoppingListInvites,
   shoppingListItems,
@@ -17,6 +15,7 @@ import {
   shoppingListSourceTypeEnum,
   user,
 } from "@acme/db/schema";
+import { getCraftIndex, getItemIndex } from "@acme/game-data";
 
 import type { DbTx } from "../lib/shopping-list-state";
 import {
@@ -127,36 +126,80 @@ async function insertSource(
   return created;
 }
 
+async function getGameDataLookups() {
+  const [itemIndex, craftIndex] = await Promise.all([
+    getItemIndex(),
+    getCraftIndex(),
+  ]);
+
+  return {
+    item(itemId: number | null) {
+      const item = itemId == null ? undefined : itemIndex.byId.get(itemId);
+      return item ? { id: item.id, name: item.name, icon: item.icon } : null;
+    },
+    craft(craftId: number) {
+      const craft = craftIndex.byId.get(craftId);
+      return craft
+        ? {
+            id: craft.id,
+            name: craft.name,
+            proficiency: craft.proficiency,
+            labor: craft.labor,
+          }
+        : null;
+    },
+    primaryProductId(craftId: number) {
+      return craftIndex.byId.get(craftId)?.primaryProductId ?? null;
+    },
+  };
+}
+
 async function getResolvedSources(dbClient: typeof db | DbTx, listId: string) {
-  return dbClient
-    .select({
-      id: shoppingListSources.id,
-      sourceType: shoppingListSources.sourceType,
-      craftId: shoppingListSources.craftId,
-      itemId: shoppingListSources.itemId,
-      quantity: shoppingListSources.quantity,
-      position: shoppingListSources.position,
-      createdAt: shoppingListSources.createdAt,
-      craft: {
-        id: crafts.id,
-        name: crafts.name,
-        proficiency: crafts.proficiency,
-        labor: crafts.labor,
-      },
-      item: {
-        id: items.id,
-        name: items.name,
-        icon: items.icon,
-      },
+  const [rows, lookups] = await Promise.all([
+    dbClient
+      .select({
+        id: shoppingListSources.id,
+        sourceType: shoppingListSources.sourceType,
+        craftId: shoppingListSources.craftId,
+        itemId: shoppingListSources.itemId,
+        quantity: shoppingListSources.quantity,
+        position: shoppingListSources.position,
+        createdAt: shoppingListSources.createdAt,
+      })
+      .from(shoppingListSources)
+      .where(eq(shoppingListSources.shoppingListId, listId))
+      .orderBy(
+        asc(shoppingListSources.position),
+        asc(shoppingListSources.createdAt),
+      ),
+    getGameDataLookups(),
+  ]);
+
+  return rows.flatMap((row) => {
+    const craft = lookups.craft(row.craftId);
+    return craft ? [{ ...row, craft, item: lookups.item(row.itemId) }] : [];
+  });
+}
+
+async function getListItemRows(dbClient: typeof db | DbTx, listId: string) {
+  const [rows, lookups] = await Promise.all([
+    dbClient
+      .select({
+        itemId: shoppingListItems.itemId,
+        requiredQuantity: shoppingListItems.requiredQuantity,
+        stockQuantity: shoppingListItems.obtainedQuantity,
+      })
+      .from(shoppingListItems)
+      .where(eq(shoppingListItems.shoppingListId, listId)),
+    getGameDataLookups(),
+  ]);
+
+  return rows
+    .flatMap((row) => {
+      const item = lookups.item(row.itemId);
+      return item ? [{ ...row, item }] : [];
     })
-    .from(shoppingListSources)
-    .innerJoin(crafts, eq(crafts.id, shoppingListSources.craftId))
-    .leftJoin(items, eq(items.id, shoppingListSources.itemId))
-    .where(eq(shoppingListSources.shoppingListId, listId))
-    .orderBy(
-      asc(shoppingListSources.position),
-      asc(shoppingListSources.createdAt),
-    );
+    .sort((a, b) => a.item.name.localeCompare(b.item.name));
 }
 
 function buildListSummary<
@@ -234,21 +277,23 @@ export const shoppingListsRouter = {
         .orderBy(desc(shoppingLists.updatedAt)),
     ]);
 
-    const sourceRows = await ctx.db
-      .select({
-        shoppingListId: shoppingListSources.shoppingListId,
-        sourceType: shoppingListSources.sourceType,
-        quantity: shoppingListSources.quantity,
-        position: shoppingListSources.position,
-        createdAt: shoppingListSources.createdAt,
-        item: {
-          id: items.id,
-          name: items.name,
-          icon: items.icon,
-        },
-      })
-      .from(shoppingListSources)
-      .leftJoin(items, eq(items.id, shoppingListSources.itemId));
+    const [rawSourceRows, lookups] = await Promise.all([
+      ctx.db
+        .select({
+          shoppingListId: shoppingListSources.shoppingListId,
+          sourceType: shoppingListSources.sourceType,
+          quantity: shoppingListSources.quantity,
+          position: shoppingListSources.position,
+          createdAt: shoppingListSources.createdAt,
+          itemId: shoppingListSources.itemId,
+        })
+        .from(shoppingListSources),
+      getGameDataLookups(),
+    ]);
+    const sourceRows = rawSourceRows.map(({ itemId, ...row }) => ({
+      ...row,
+      item: lookups.item(itemId),
+    }));
 
     const sourcesByListId = sourceRows.reduce<
       Map<
@@ -312,43 +357,35 @@ export const shoppingListsRouter = {
       const [sourceRows, itemRows, craftRows, memberRows, inviteRows] =
         await Promise.all([
           getResolvedSources(ctx.db, shoppingListId),
-          ctx.db
-            .select({
-              itemId: shoppingListItems.itemId,
-              requiredQuantity: shoppingListItems.requiredQuantity,
-              stockQuantity: shoppingListItems.obtainedQuantity,
-              item: {
-                id: items.id,
-                name: items.name,
-                icon: items.icon,
-              },
-            })
-            .from(shoppingListItems)
-            .innerJoin(items, eq(items.id, shoppingListItems.itemId))
-            .where(eq(shoppingListItems.shoppingListId, shoppingListId))
-            .orderBy(asc(items.name)),
-          ctx.db
-            .select({
-              craftId: shoppingListCrafts.craftId,
-              requiredCount: shoppingListCrafts.requiredCount,
-              stockCount: shoppingListCrafts.completedCount,
-              craft: {
-                id: crafts.id,
-                name: crafts.name,
-                proficiency: crafts.proficiency,
-                labor: crafts.labor,
-              },
-              product: {
-                id: items.id,
-                name: items.name,
-                icon: items.icon,
-              },
-            })
-            .from(shoppingListCrafts)
-            .innerJoin(crafts, eq(crafts.id, shoppingListCrafts.craftId))
-            .leftJoin(items, eq(items.id, crafts.primaryProductId))
-            .where(eq(shoppingListCrafts.shoppingListId, shoppingListId))
-            .orderBy(asc(crafts.name)),
+          getListItemRows(ctx.db, shoppingListId),
+          Promise.all([
+            ctx.db
+              .select({
+                craftId: shoppingListCrafts.craftId,
+                requiredCount: shoppingListCrafts.requiredCount,
+                stockCount: shoppingListCrafts.completedCount,
+              })
+              .from(shoppingListCrafts)
+              .where(eq(shoppingListCrafts.shoppingListId, shoppingListId)),
+            getGameDataLookups(),
+          ]).then(([rows, lookups]) =>
+            rows
+              .flatMap((row) => {
+                const craft = lookups.craft(row.craftId);
+                return craft
+                  ? [
+                      {
+                        ...row,
+                        craft,
+                        product: lookups.item(
+                          lookups.primaryProductId(row.craftId),
+                        ),
+                      },
+                    ]
+                  : [];
+              })
+              .sort((a, b) => a.craft.name.localeCompare(b.craft.name)),
+          ),
           ctx.db
             .select({
               userId: shoppingListMembers.userId,
@@ -454,21 +491,7 @@ export const shoppingListsRouter = {
           );
           const [sourceRows, itemRows, craftRows] = await Promise.all([
             getResolvedSources(ctx.db, listId),
-            ctx.db
-              .select({
-                itemId: shoppingListItems.itemId,
-                requiredQuantity: shoppingListItems.requiredQuantity,
-                stockQuantity: shoppingListItems.obtainedQuantity,
-                item: {
-                  id: items.id,
-                  name: items.name,
-                  icon: items.icon,
-                },
-              })
-              .from(shoppingListItems)
-              .innerJoin(items, eq(items.id, shoppingListItems.itemId))
-              .where(eq(shoppingListItems.shoppingListId, listId))
-              .orderBy(asc(items.name)),
+            getListItemRows(ctx.db, listId),
             ctx.db
               .select({
                 craftId: shoppingListCrafts.craftId,
@@ -611,7 +634,7 @@ export const shoppingListsRouter = {
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const blueprint = await fetchCraftBlueprint(ctx.db, input.craftId);
+      const blueprint = await fetchCraftBlueprint(input.craftId);
       const name =
         input.name?.trim() ??
         `${blueprint.item?.name ?? blueprint.craft.name} x${input.quantity}`;
@@ -658,11 +681,7 @@ export const shoppingListsRouter = {
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const [targetItem] = await ctx.db
-        .select()
-        .from(items)
-        .where(eq(items.id, input.itemId))
-        .limit(1);
+      const targetItem = (await getItemIndex()).byId.get(input.itemId);
 
       if (!targetItem) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Item not found." });
@@ -714,11 +733,7 @@ export const shoppingListsRouter = {
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const [targetItem] = await ctx.db
-        .select()
-        .from(items)
-        .where(eq(items.id, input.itemId))
-        .limit(1);
+      const targetItem = (await getItemIndex()).byId.get(input.itemId);
 
       if (!targetItem) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Item not found." });
@@ -779,7 +794,7 @@ export const shoppingListsRouter = {
         throw new TRPCError({ code: "FORBIDDEN" });
       }
 
-      const blueprint = await fetchCraftBlueprint(ctx.db, input.craftId);
+      const blueprint = await fetchCraftBlueprint(input.craftId);
 
       return ctx.db.transaction(async (tx: DbTx) => {
         const existingSources = await getListSources(tx, input.listId);
@@ -847,7 +862,7 @@ export const shoppingListsRouter = {
         throw new TRPCError({ code: "FORBIDDEN" });
       }
 
-      const blueprint = await fetchCraftBlueprint(ctx.db, input.craftId);
+      const blueprint = await fetchCraftBlueprint(input.craftId);
 
       return ctx.db.transaction(async (tx: DbTx) => {
         const existingSources = await getListSources(tx, input.listId);

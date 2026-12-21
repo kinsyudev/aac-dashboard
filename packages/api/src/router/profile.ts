@@ -4,14 +4,13 @@ import { z } from "zod/v4";
 
 import { and, desc, eq } from "@acme/db";
 import {
-  items,
   proficiencyEnum,
   userCostumePlannerLoadouts,
   userPriceOverrides,
   userProficiencies,
 } from "@acme/db/schema";
+import { getItemIndex, getLatestPrices } from "@acme/game-data";
 
-import { getLatestPrices } from "../lib/market-data";
 import { memberProcedure } from "../trpc";
 
 const plannerGradeSchema = z.enum([
@@ -194,18 +193,25 @@ export const profileRouter = {
   getPriceOverrides: memberProcedure.query(async ({ ctx }) => {
     const userId = ctx.session.user.id;
 
-    const overrides = await ctx.db
-      .select({
-        itemId: userPriceOverrides.itemId,
-        price: userPriceOverrides.price,
-        updatedAt: userPriceOverrides.updatedAt,
-        itemName: items.name,
-        itemIcon: items.icon,
+    const [overrideRows, itemIndex] = await Promise.all([
+      ctx.db
+        .select({
+          itemId: userPriceOverrides.itemId,
+          price: userPriceOverrides.price,
+          updatedAt: userPriceOverrides.updatedAt,
+        })
+        .from(userPriceOverrides)
+        .where(eq(userPriceOverrides.userId, userId)),
+      getItemIndex(),
+    ]);
+    const overrides = overrideRows
+      .flatMap((override) => {
+        const item = itemIndex.byId.get(override.itemId);
+        return item
+          ? [{ ...override, itemName: item.name, itemIcon: item.icon }]
+          : [];
       })
-      .from(userPriceOverrides)
-      .innerJoin(items, eq(items.id, userPriceOverrides.itemId))
-      .where(eq(userPriceOverrides.userId, userId))
-      .orderBy(items.name);
+      .sort((a, b) => a.itemName.localeCompare(b.itemName));
 
     if (overrides.length === 0) return [];
 

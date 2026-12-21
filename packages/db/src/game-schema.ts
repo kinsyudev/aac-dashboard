@@ -33,94 +33,6 @@ export const proficiencyEnum = pgEnum("proficiency", [
 
 export type Proficiency = (typeof proficiencyEnum.enumValues)[number];
 
-export const items = pgTable("items", (t) => ({
-  id: t.integer().primaryKey(),
-  name: t.text().notNull(),
-  description: t.text(),
-  category: t.text().notNull(),
-  level: t.integer().notNull().default(0),
-  price: t.integer().notNull().default(0),
-  refund: t.integer().notNull().default(0),
-  bindId: t.integer().notNull().default(0),
-  sellable: t.boolean().notNull().default(false),
-  implId: t.integer().notNull().default(0),
-  fixedGrade: t.integer().notNull().default(-1),
-  gradable: t.boolean().notNull().default(false),
-  maxStackSize: t.integer().notNull().default(1),
-  levelRequirement: t.integer().notNull().default(0),
-  levelLimit: t.integer().notNull().default(0),
-  icon: t.text(),
-  overIcon: t.text(),
-}));
-
-export const crafts = pgTable(
-  "crafts",
-  (t) => ({
-    id: t.integer().primaryKey(),
-    name: t.text().notNull(),
-    labor: t.integer().notNull().default(0),
-    castDelayMs: t.integer().notNull().default(0),
-    primaryProductId: t.integer().references(() => items.id),
-    proficiency: proficiencyEnum(),
-  }),
-  (table) => [index("idx_crafts_primary_product").on(table.primaryProductId)],
-);
-
-export const craftMaterials = pgTable(
-  "craft_materials",
-  (t) => ({
-    craftId: t
-      .integer()
-      .notNull()
-      .references(() => crafts.id),
-    itemId: t
-      .integer()
-      .notNull()
-      .references(() => items.id),
-    amount: t.integer().notNull().default(1),
-  }),
-  (table) => [
-    primaryKey({ columns: [table.craftId, table.itemId] }),
-    index("idx_craft_materials_item").on(table.itemId),
-  ],
-);
-
-export const craftProducts = pgTable(
-  "craft_products",
-  (t) => ({
-    craftId: t
-      .integer()
-      .notNull()
-      .references(() => crafts.id),
-    itemId: t
-      .integer()
-      .notNull()
-      .references(() => items.id),
-    amount: t.integer().notNull().default(1),
-    rate: t.integer().notNull().default(100),
-  }),
-  (table) => [
-    primaryKey({ columns: [table.craftId, table.itemId] }),
-    index("idx_craft_products_item").on(table.itemId),
-  ],
-);
-
-export const itemLaborOverrides = pgTable("item_labor_overrides", (t) => ({
-  itemId: t
-    .integer()
-    .primaryKey()
-    .references(() => items.id),
-  labor: t.integer().notNull(),
-}));
-
-export const laborOverrides = pgTable("labor_overrides", (t) => ({
-  craftId: t
-    .integer()
-    .primaryKey()
-    .references(() => crafts.id),
-  labor: t.integer().notNull(),
-}));
-
 export const discordItemAlertDestinations = pgTable(
   "discord_item_alert_destinations",
   (t) => ({
@@ -141,10 +53,7 @@ export const discordItemAlertDestinations = pgTable(
 );
 
 export const itemDiscoveries = pgTable("item_discoveries", (t) => ({
-  itemId: t
-    .integer()
-    .primaryKey()
-    .references(() => items.id, { onDelete: "cascade" }),
+  itemId: t.integer().primaryKey(),
   discoveredAt: t.timestamp({ withTimezone: true }).notNull().defaultNow(),
 }));
 
@@ -174,68 +83,6 @@ export const itemAlertDeliveries = pgTable(
   ],
 );
 
-export const itemsRelations = relations(items, ({ many, one }) => ({
-  craftMaterials: many(craftMaterials),
-  craftProducts: many(craftProducts),
-  crafts: many(crafts),
-  laborOverride: one(itemLaborOverrides, {
-    fields: [items.id],
-    references: [itemLaborOverrides.itemId],
-  }),
-}));
-
-export const craftsRelations = relations(crafts, ({ many, one }) => ({
-  craftMaterials: many(craftMaterials),
-  craftProducts: many(craftProducts),
-  primaryProduct: one(items, {
-    fields: [crafts.primaryProductId],
-    references: [items.id],
-  }),
-  laborOverride: one(laborOverrides, {
-    fields: [crafts.id],
-    references: [laborOverrides.craftId],
-  }),
-}));
-
-export const craftMaterialsRelations = relations(craftMaterials, ({ one }) => ({
-  craft: one(crafts, {
-    fields: [craftMaterials.craftId],
-    references: [crafts.id],
-  }),
-  item: one(items, {
-    fields: [craftMaterials.itemId],
-    references: [items.id],
-  }),
-}));
-
-export const craftProductsRelations = relations(craftProducts, ({ one }) => ({
-  craft: one(crafts, {
-    fields: [craftProducts.craftId],
-    references: [crafts.id],
-  }),
-  item: one(items, {
-    fields: [craftProducts.itemId],
-    references: [items.id],
-  }),
-}));
-
-export const itemLaborOverridesRelations = relations(
-  itemLaborOverrides,
-  ({ one }) => ({
-    item: one(items, {
-      fields: [itemLaborOverrides.itemId],
-      references: [items.id],
-    }),
-  }),
-);
-
-export const laborOverridesRelations = relations(laborOverrides, ({ one }) => ({
-  craft: one(crafts, {
-    fields: [laborOverrides.craftId],
-    references: [crafts.id],
-  }),
-}));
-
 export const discordItemAlertDestinationsRelations = relations(
   discordItemAlertDestinations,
   ({ many }) => ({
@@ -245,11 +92,7 @@ export const discordItemAlertDestinationsRelations = relations(
 
 export const itemDiscoveriesRelations = relations(
   itemDiscoveries,
-  ({ many, one }) => ({
-    item: one(items, {
-      fields: [itemDiscoveries.itemId],
-      references: [items.id],
-    }),
+  ({ many }) => ({
     deliveries: many(itemAlertDeliveries),
   }),
 );
@@ -275,10 +118,7 @@ export const userPriceOverrides = pgTable(
       .text()
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    itemId: t
-      .integer()
-      .notNull()
-      .references(() => items.id, { onDelete: "cascade" }),
+    itemId: t.integer().notNull(),
     price: t.numeric({ precision: 15, scale: 2 }).notNull(),
     updatedAt: t.timestamp().notNull().defaultNow(),
   }),
@@ -294,10 +134,6 @@ export const userPriceOverridesRelations = relations(
     user: one(user, {
       fields: [userPriceOverrides.userId],
       references: [user.id],
-    }),
-    item: one(items, {
-      fields: [userPriceOverrides.itemId],
-      references: [items.id],
     }),
   }),
 );

@@ -1,30 +1,31 @@
 import type { TRPCRouterRecord } from "@trpc/server";
 import { z } from "zod/v4";
 
-import { asc, eq, getTableColumns, ilike, inArray, like } from "@acme/db";
-import { craftMaterials, craftProducts, crafts, items } from "@acme/db/schema";
-
-import type { CraftWithMaterialsAndProducts } from "./crafts";
+import type { ItemSummary } from "@acme/game-data";
 import {
+  getCraftIndex,
+  getItem,
+  getItemIndex,
   getLatestMarketData,
   getLatestPrices,
   getMarketHistory,
-} from "../lib/market-data";
+  normalizeName,
+} from "@acme/game-data";
+
+import { likePatternToRegExp } from "../lib/like-pattern";
+import {
+  getCraftableItemIds,
+  getSupportedCraftEntries,
+  hasUnsupportedCraftName,
+} from "../lib/recipes";
 import { memberProcedure } from "../trpc";
-import { hasUnsupportedCraftName } from "./crafts";
+
+function byName(a: { name: string }, b: { name: string }) {
+  return a.name.localeCompare(b.name);
+}
 
 export const itemsRouter = {
-  all: memberProcedure.query(({ ctx }) => {
-    return ctx.db
-      .select(getTableColumns(items))
-      .from(items)
-      .orderBy(asc(items.category), asc(items.name));
-  }),
-
-  price: memberProcedure.input(z.number().int()).query(async ({ input }) => {
-    const [snapshot] = await getLatestMarketData([input]);
-    return snapshot ?? null;
-  }),
+  all: memberProcedure.query(async () => (await getItemIndex()).all),
 
   pricesBatch: memberProcedure
     .input(z.array(z.number().int()))
@@ -33,67 +34,57 @@ export const itemsRouter = {
       return getLatestMarketData(input);
     }),
 
-  priceHistory: memberProcedure
-    .input(z.number().int())
-    .query(async ({ input }) => {
-      // Newest first, as before.
-      return (await getMarketHistory(input)).reverse();
-    }),
+  craftable: memberProcedure.query(async () => {
+    const [itemIndex, craftIndex, craftableIds] = await Promise.all([
+      getItemIndex(),
+      getCraftIndex(),
+      getCraftableItemIds(),
+    ]);
 
-  byId: memberProcedure.input(z.number().int()).query(({ ctx, input }) => {
-    return ctx.db
-      .select({ ...getTableColumns(items), labor: crafts.labor })
-      .from(items)
-      .leftJoin(crafts, eq(crafts.primaryProductId, items.id))
-      .where(eq(items.id, input))
-      .then((rows) => rows[0] ?? null);
-  }),
-
-  craftable: memberProcedure.query(({ ctx }) => {
-    return ctx.db
-      .selectDistinctOn([items.id], {
-        ...getTableColumns(items),
-        labor: crafts.labor,
-        craftName: crafts.name,
-      })
-      .from(items)
-      .innerJoin(crafts, eq(crafts.primaryProductId, items.id))
-      .orderBy(items.id, asc(items.category), asc(items.name))
-      .then((rows) =>
-        rows
-          .filter((row) => !hasUnsupportedCraftName(row.craftName))
-          .map(({ craftName: _craftName, ...row }) => row),
+    return itemIndex.all.flatMap((item) => {
+      if (!craftableIds.has(item.id)) return [];
+      const craft = (craftIndex.byPrimaryProductId.get(item.id) ?? []).find(
+        (candidate) => !hasUnsupportedCraftName(candidate.name),
       );
+      return craft ? [{ ...item, labor: craft.labor }] : [];
+    });
   }),
 
-  byName: memberProcedure.input(z.string()).query(({ ctx, input }) => {
-    return ctx.db
-      .select({ ...getTableColumns(items), labor: crafts.labor })
-      .from(items)
-      .leftJoin(crafts, eq(crafts.primaryProductId, items.id))
-      .where(like(items.name, input))
-      .orderBy(items.name);
+  byName: memberProcedure.input(z.string()).query(async ({ input }) => {
+    const [itemIndex, craftIndex] = await Promise.all([
+      getItemIndex(),
+      getCraftIndex(),
+    ]);
+    const pattern = likePatternToRegExp(input);
+
+    return itemIndex.all
+      .filter((item) => pattern.test(item.name))
+      .sort(byName)
+      .flatMap((item): (ItemSummary & { labor: number | null })[] => {
+        const crafts = craftIndex.byPrimaryProductId.get(item.id) ?? [];
+        if (crafts.length === 0) return [{ ...item, labor: null }];
+        return crafts.map((craft) => ({ ...item, labor: craft.labor }));
+      });
   }),
 
   byExactNames: memberProcedure
     .input(z.array(z.string().min(1)).max(50))
-    .query(async ({ ctx, input }) => {
+    .query(async ({ input }) => {
       const names = [...new Set(input.map((name) => name.trim()))].filter(
         Boolean,
       );
       if (names.length === 0) return [];
 
-      const itemRows = await ctx.db
-        .select(getTableColumns(items))
-        .from(items)
-        .where(inArray(items.name, names))
-        .orderBy(items.name);
-      const itemIds = itemRows.map((item) => item.id);
-      const latestPrices =
-        itemIds.length > 0 ? await getLatestPrices(itemIds) : [];
-      const priceMap = new Map(
-        latestPrices.map((price) => [price.itemId, price]),
-      );
+      const { byName: itemsByName } = await getItemIndex();
+      const itemRows = names
+        .flatMap((name) =>
+          (itemsByName.get(normalizeName(name)) ?? []).filter(
+            (item) => item.name === name,
+          ),
+        )
+        .sort(byName);
+      const prices = await getLatestPrices(itemRows.map((item) => item.id));
+      const priceMap = new Map(prices.map((price) => [price.itemId, price]));
 
       return itemRows.map((item) => ({
         item,
@@ -101,162 +92,62 @@ export const itemsRouter = {
       }));
     }),
 
-  search: memberProcedure.input(z.string().min(2)).query(({ ctx, input }) => {
-    return ctx.db
-      .select({
-        id: items.id,
-        name: items.name,
-        icon: items.icon,
-        category: items.category,
-        sellable: items.sellable,
-      })
-      .from(items)
-      .where(ilike(items.name, `%${input}%`))
-      .orderBy(items.name)
-      .limit(25);
+  search: memberProcedure.input(z.string().min(2)).query(async ({ input }) => {
+    const needle = normalizeName(input);
+    const { all } = await getItemIndex();
+    const matches: ItemSummary[] = all
+      .filter((item) => item.name.toLowerCase().includes(needle))
+      .sort(byName)
+      .slice(0, 25);
+    return matches.map(({ id, name, icon, category }) => ({
+      id,
+      name,
+      icon,
+      category,
+    }));
   }),
 
   detail: memberProcedure
     .input(z.number().int())
-    .query(async ({ ctx, input: itemId }) => {
-      const [item, priceHistory, craftedByRows, usedInRows] = await Promise.all(
-        [
-          ctx.db
-            .select(getTableColumns(items))
-            .from(items)
-            .where(eq(items.id, itemId))
-            .then((rows) => rows[0] ?? null),
-          getMarketHistory(itemId),
-          ctx.db
-            .select()
-            .from(crafts)
-            .where(eq(crafts.primaryProductId, itemId))
-            .then((rows) =>
-              rows.filter((craft) => !hasUnsupportedCraftName(craft.name)),
-            ),
-          ctx.db
-            .select({
-              id: crafts.id,
-              name: crafts.name,
-              labor: crafts.labor,
-              castDelayMs: crafts.castDelayMs,
-              primaryProductId: crafts.primaryProductId,
-              proficiency: crafts.proficiency,
-            })
-            .from(crafts)
-            .innerJoin(craftMaterials, eq(craftMaterials.craftId, crafts.id))
-            .where(eq(craftMaterials.itemId, itemId))
-            .then((rows) =>
-              rows.filter((craft) => !hasUnsupportedCraftName(craft.name)),
-            ),
-        ],
-      );
-
+    .query(async ({ input: itemId }) => {
+      const [item, priceHistory] = await Promise.all([
+        getItem(itemId),
+        getMarketHistory(itemId),
+      ]);
       if (!item) return null;
 
-      const craftIds = [
-        ...new Set([...craftedByRows, ...usedInRows].map((craft) => craft.id)),
-      ];
+      const [craftedBy, usedIn] = await Promise.all([
+        getSupportedCraftEntries(item.producedByCraftIds).then((entries) =>
+          entries.filter((entry) => entry.craft.primaryProductId === itemId),
+        ),
+        getSupportedCraftEntries(item.usedInCraftIds),
+      ]);
 
-      if (craftIds.length === 0) {
-        return {
-          item,
-          priceHistory,
-          craftedBy: [] as CraftWithMaterialsAndProducts[],
-          usedIn: [] as CraftWithMaterialsAndProducts[],
-          craftableItemIds: [] as number[],
-          latestPrices: [] as {
-            itemId: number;
-            avg24h: string | null;
-            avg7d: string | null;
-            avg14d: string | null;
-          }[],
-        };
+      const materialItemIds = new Set<number>();
+      const relatedItemIds = new Set<number>();
+      for (const entry of [...craftedBy, ...usedIn]) {
+        for (const material of entry.materials) {
+          materialItemIds.add(material.item.id);
+          relatedItemIds.add(material.item.id);
+        }
+        for (const product of entry.products) {
+          relatedItemIds.add(product.item.id);
+        }
       }
 
-      const [materials, products] = await Promise.all([
-        ctx.db
-          .select({
-            craftId: craftMaterials.craftId,
-            amount: craftMaterials.amount,
-            item: getTableColumns(items),
-          })
-          .from(craftMaterials)
-          .innerJoin(items, eq(items.id, craftMaterials.itemId))
-          .where(inArray(craftMaterials.craftId, craftIds)),
-        ctx.db
-          .select({
-            craftId: craftProducts.craftId,
-            amount: craftProducts.amount,
-            rate: craftProducts.rate,
-            item: getTableColumns(items),
-          })
-          .from(craftProducts)
-          .innerJoin(items, eq(items.id, craftProducts.itemId))
-          .where(inArray(craftProducts.craftId, craftIds)),
+      const [latestPrices, craftableIds] = await Promise.all([
+        getLatestPrices([...materialItemIds]),
+        getCraftableItemIds(),
       ]);
-
-      const materialsByCraft = materials.reduce(
-        (acc, entry) => {
-          (acc[entry.craftId] ??= []).push(entry);
-          return acc;
-        },
-        {} as Record<number, typeof materials>,
-      );
-      const productsByCraft = products.reduce(
-        (acc, entry) => {
-          (acc[entry.craftId] ??= []).push(entry);
-          return acc;
-        },
-        {} as Record<number, typeof products>,
-      );
-
-      const materialItemIds = [
-        ...new Set(materials.map((material) => material.item.id)),
-      ];
-      const relatedItemIds = [
-        ...new Set([
-          ...materials.map((material) => material.item.id),
-          ...products.map((product) => product.item.id),
-        ]),
-      ];
-
-      const [latestPrices, craftableItems] = await Promise.all([
-        materialItemIds.length > 0 ? getLatestPrices(materialItemIds) : [],
-        relatedItemIds.length > 0
-          ? ctx.db
-              .selectDistinctOn([crafts.primaryProductId], {
-                itemId: crafts.primaryProductId,
-                craftName: crafts.name,
-              })
-              .from(crafts)
-              .where(inArray(crafts.primaryProductId, relatedItemIds))
-              .orderBy(crafts.primaryProductId)
-              .then((rows) =>
-                rows.filter(
-                  (entry) => !hasUnsupportedCraftName(entry.craftName),
-                ),
-              )
-          : [],
-      ]);
-
-      const toCraftEntries = (
-        craftRows: typeof craftedByRows,
-      ): CraftWithMaterialsAndProducts[] =>
-        craftRows.map((craft) => ({
-          craft,
-          materials: materialsByCraft[craft.id] ?? [],
-          products: productsByCraft[craft.id] ?? [],
-        }));
 
       return {
         item,
         priceHistory,
-        craftedBy: toCraftEntries(craftedByRows),
-        usedIn: toCraftEntries(usedInRows),
-        craftableItemIds: craftableItems
-          .map((entry) => entry.itemId)
-          .filter((itemId): itemId is number => itemId != null),
+        craftedBy,
+        usedIn,
+        craftableItemIds: [...relatedItemIds].filter((id) =>
+          craftableIds.has(id),
+        ),
         latestPrices,
       };
     }),

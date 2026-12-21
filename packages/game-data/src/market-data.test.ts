@@ -2,11 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { AuctionHistoryDay } from "./market-data";
-import {
-  latestMarketSnapshot,
-  parseMaxAgeMs,
-  toMarketHistory,
-} from "./market-data";
+import { parseMaxAgeMs } from "./http-cache";
+import { latestMarketSnapshot, toMarketHistory } from "./market-data";
 
 function day(
   date: string,
