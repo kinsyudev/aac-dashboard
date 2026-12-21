@@ -39,7 +39,7 @@ export interface CuratedTradePackData {
 
 export type PriceMap = Map<
   number,
-  { avg24h: string | null; avg7d: string | null; avg30d: string | null }
+  { avg24h: string | null; avg7d: string | null; avg14d: string | null }
 >;
 export type OverrideMap = Map<number, number>;
 export type ProficiencyMap = Map<string, number>;

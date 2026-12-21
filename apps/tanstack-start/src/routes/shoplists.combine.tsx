@@ -69,7 +69,7 @@ type CombinedData = RouterOutputs["shoppingLists"]["getCombined"];
 type CombinedItem = CombinedData["items"][number];
 type PriceMap = Map<
   number,
-  { avg24h: string | null; avg7d: string | null; avg30d: string | null }
+  { avg24h: string | null; avg7d: string | null; avg14d: string | null }
 >;
 
 const COIN_ITEM_ID = 500;
@@ -104,7 +104,7 @@ function getMarketPrice(
     | {
         avg24h: string | null;
         avg7d: string | null;
-        avg30d: string | null;
+        avg14d: string | null;
       }
     | null
     | undefined,
@@ -112,7 +112,7 @@ function getMarketPrice(
   return (
     parseFinitePrice(price?.avg24h) ??
     parseFinitePrice(price?.avg7d) ??
-    parseFinitePrice(price?.avg30d)
+    parseFinitePrice(price?.avg14d)
   );
 }
 

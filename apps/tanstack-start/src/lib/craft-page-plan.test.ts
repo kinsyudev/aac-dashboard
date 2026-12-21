@@ -27,7 +27,7 @@ void test("plans whole root and nested Crafts from an explicit Craft count", () 
     subcraftMap: { 2: [mossyPool] },
     modes: { 2: "craft" },
     selectedCrafts: { 2: 2 },
-    priceMap: new Map([[3, { avg24h: "5", avg7d: null, avg30d: null }]]),
+    priceMap: new Map([[3, { avg24h: "5", avg7d: null, avg14d: null }]]),
     overrideMap: new Map(),
     proficiencyMap: new Map(),
     salePrice: 20,

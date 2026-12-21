@@ -21,6 +21,7 @@ import {
   chooseReplantDurationMode,
   createFarmTimer,
   findFarmCropOverride,
+  getItemIcon,
 } from "../lib/timers";
 
 export class ReplantInteractionHandler extends InteractionHandler {
@@ -87,7 +88,6 @@ export class ReplantInteractionHandler extends InteractionHandler {
       const { guildId } = interaction;
 
       const original = await db.query.discordFarmTimers.findFirst({
-        with: { cropItem: { columns: { icon: true } } },
         where: (fields, { eq }) => eq(fields.id, parsed.timerId),
       });
 
@@ -234,7 +234,7 @@ export class ReplantInteractionHandler extends InteractionHandler {
               description: `New timer \`${timer.id.slice(0, 8)}\` is ready <t:${Math.floor(timer.readyAt.getTime() / 1000)}:R>.`,
               color: 0x22c55e,
             },
-            original.cropItem.icon,
+            await getItemIcon(original.cropItemId),
           ),
         ],
         components: [],

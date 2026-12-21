@@ -1,11 +1,11 @@
-import { eq, getTableColumns, sql } from "@acme/db";
 import type { db as appDb } from "@acme/db/client";
+import { eq, gte, sql } from "@acme/db";
 import {
   discordItemAlertDestinations,
   itemAlertDeliveries,
   itemDiscoveries,
-  items,
 } from "@acme/db/schema";
+import { getItems } from "@acme/game-data";
 
 const DISCORD_API_BASE_URL = "https://discord.com/api/v10";
 const DASHBOARD_BASE_URL = "https://aac.kinsyu.dev";
@@ -93,11 +93,11 @@ export function getPendingItemAlertDeliveries({
     destinations
       .filter(
         (destination) =>
-          destination.enabled && destination.createdAt <= discovery.discoveredAt,
+          destination.enabled &&
+          destination.createdAt <= discovery.discoveredAt,
       )
       .filter(
-        (destination) =>
-          !sent.has(`${discovery.item.id}:${destination.id}`),
+        (destination) => !sent.has(`${discovery.item.id}:${destination.id}`),
       )
       .map((destination) => ({
         item: discovery.item,
@@ -176,8 +176,7 @@ export async function sendPendingItemAlerts({
         destinationId: delivery.destination.id,
         attemptedAt,
         success: true,
-        discordMessageId:
-          typeof body.id === "string" ? body.id : undefined,
+        discordMessageId: typeof body.id === "string" ? body.id : undefined,
       });
     } catch (error) {
       await recordAttempt({
@@ -191,24 +190,6 @@ export async function sendPendingItemAlerts({
   }
 }
 
-export async function recordItemDiscoveries(
-  database: typeof appDb,
-  discoveredItems: AlertItem[],
-  discoveredAt = new Date(),
-) {
-  if (discoveredItems.length === 0) return;
-
-  await database
-    .insert(itemDiscoveries)
-    .values(
-      discoveredItems.map((item) => ({
-        itemId: item.id,
-        discoveredAt,
-      })),
-    )
-    .onConflictDoNothing();
-}
-
 export async function sendItemDiscoveryAlerts({
   botToken,
   database,
@@ -216,24 +197,39 @@ export async function sendItemDiscoveryAlerts({
   botToken: string;
   database: typeof appDb;
 }) {
-  const [destinationRows, discoveryRows, deliveryRows] = await Promise.all([
+  const destinationRows = await database
+    .select({
+      id: discordItemAlertDestinations.id,
+      name: discordItemAlertDestinations.name,
+      channelId: discordItemAlertDestinations.channelId,
+      enabled: discordItemAlertDestinations.enabled,
+      createdAt: discordItemAlertDestinations.createdAt,
+    })
+    .from(discordItemAlertDestinations)
+    .where(eq(discordItemAlertDestinations.enabled, true));
+
+  const earliestDestination = destinationRows.reduce<Date | null>(
+    (earliest, destination) =>
+      earliest == null || destination.createdAt < earliest
+        ? destination.createdAt
+        : earliest,
+    null,
+  );
+  if (earliestDestination == null) {
+    console.log("No enabled item alert destinations.");
+    return;
+  }
+
+  // Discoveries older than every destination can never be pending, which
+  // also skips the seeded baseline of already-known items.
+  const [discoveryIdRows, deliveryRows] = await Promise.all([
     database
       .select({
-        id: discordItemAlertDestinations.id,
-        name: discordItemAlertDestinations.name,
-        channelId: discordItemAlertDestinations.channelId,
-        enabled: discordItemAlertDestinations.enabled,
-        createdAt: discordItemAlertDestinations.createdAt,
-      })
-      .from(discordItemAlertDestinations)
-      .where(eq(discordItemAlertDestinations.enabled, true)),
-    database
-      .select({
-        item: getTableColumns(items),
+        itemId: itemDiscoveries.itemId,
         discoveredAt: itemDiscoveries.discoveredAt,
       })
       .from(itemDiscoveries)
-      .innerJoin(items, eq(items.id, itemDiscoveries.itemId)),
+      .where(gte(itemDiscoveries.discoveredAt, earliestDestination)),
     database
       .select({
         itemId: itemAlertDeliveries.itemId,
@@ -242,6 +238,31 @@ export async function sendItemDiscoveryAlerts({
       })
       .from(itemAlertDeliveries),
   ]);
+
+  const itemsById = new Map(
+    (await getItems(discoveryIdRows.map((row) => row.itemId))).map((item) => [
+      item.id,
+      item,
+    ]),
+  );
+  const discoveryRows = discoveryIdRows.flatMap((row) => {
+    const item = itemsById.get(row.itemId);
+    return item
+      ? [
+          {
+            item: {
+              id: item.id,
+              name: item.name,
+              category: item.category,
+              level: item.level,
+              icon: item.icon,
+              maxStackSize: item.maxStackSize,
+            },
+            discoveredAt: row.discoveredAt,
+          },
+        ]
+      : [];
+  });
 
   const pending = getPendingItemAlertDeliveries({
     destinations: destinationRows,
@@ -274,15 +295,10 @@ async function recordDeliveryAttempt(
       lastAttemptAt: event.attemptedAt,
       lastError: event.success ? null : (event.error ?? "Unknown error"),
       sentAt: event.success ? event.attemptedAt : null,
-      discordMessageId: event.success
-        ? (event.discordMessageId ?? null)
-        : null,
+      discordMessageId: event.success ? (event.discordMessageId ?? null) : null,
     })
     .onConflictDoUpdate({
-      target: [
-        itemAlertDeliveries.itemId,
-        itemAlertDeliveries.destinationId,
-      ],
+      target: [itemAlertDeliveries.itemId, itemAlertDeliveries.destinationId],
       set: {
         attemptCount: sql`${itemAlertDeliveries.attemptCount} + 1`,
         lastAttemptAt: event.attemptedAt,

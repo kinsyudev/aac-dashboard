@@ -1997,7 +1997,7 @@ function ItemCost({
   overrideMap: Map<number, number>;
   priceMap: Map<
     number,
-    { avg24h: string | null; avg7d: string | null; avg30d: string | null }
+    { avg24h: string | null; avg7d: string | null; avg14d: string | null }
   >;
 }) {
   const override = overrideMap.get(itemId);

@@ -2,15 +2,14 @@ import type { TRPCRouterRecord } from "@trpc/server";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 
-import { and, desc, eq, inArray } from "@acme/db";
+import { and, desc, eq } from "@acme/db";
 import {
-  items,
-  prices,
   proficiencyEnum,
   userCostumePlannerLoadouts,
   userPriceOverrides,
   userProficiencies,
 } from "@acme/db/schema";
+import { getItemIndex, getLatestPrices } from "@acme/game-data";
 
 import { memberProcedure } from "../trpc";
 
@@ -194,32 +193,30 @@ export const profileRouter = {
   getPriceOverrides: memberProcedure.query(async ({ ctx }) => {
     const userId = ctx.session.user.id;
 
-    const overrides = await ctx.db
-      .select({
-        itemId: userPriceOverrides.itemId,
-        price: userPriceOverrides.price,
-        updatedAt: userPriceOverrides.updatedAt,
-        itemName: items.name,
-        itemIcon: items.icon,
+    const [overrideRows, itemIndex] = await Promise.all([
+      ctx.db
+        .select({
+          itemId: userPriceOverrides.itemId,
+          price: userPriceOverrides.price,
+          updatedAt: userPriceOverrides.updatedAt,
+        })
+        .from(userPriceOverrides)
+        .where(eq(userPriceOverrides.userId, userId)),
+      getItemIndex(),
+    ]);
+    const overrides = overrideRows
+      .flatMap((override) => {
+        const item = itemIndex.byId.get(override.itemId);
+        return item
+          ? [{ ...override, itemName: item.name, itemIcon: item.icon }]
+          : [];
       })
-      .from(userPriceOverrides)
-      .innerJoin(items, eq(items.id, userPriceOverrides.itemId))
-      .where(eq(userPriceOverrides.userId, userId))
-      .orderBy(items.name);
+      .sort((a, b) => a.itemName.localeCompare(b.itemName));
 
     if (overrides.length === 0) return [];
 
     const itemIds = overrides.map((o) => o.itemId);
-    const latestPrices = await ctx.db
-      .selectDistinctOn([prices.itemId], {
-        itemId: prices.itemId,
-        avg24h: prices.avg24h,
-        avg7d: prices.avg7d,
-        avg30d: prices.avg30d,
-      })
-      .from(prices)
-      .where(inArray(prices.itemId, itemIds))
-      .orderBy(prices.itemId, desc(prices.fetchedAt));
+    const latestPrices = await getLatestPrices(itemIds);
 
     const priceMap = new Map(latestPrices.map((p) => [p.itemId, p]));
 

@@ -1729,13 +1729,13 @@ function getMarketPrice(
   price: {
     avg24h: string | null;
     avg7d: string | null;
-    avg30d: string | null;
+    avg14d: string | null;
   } | null,
 ): number | null {
   return (
     parseOptionalNumber(price?.avg24h ?? "") ??
     parseOptionalNumber(price?.avg7d ?? "") ??
-    parseOptionalNumber(price?.avg30d ?? "")
+    parseOptionalNumber(price?.avg14d ?? "")
   );
 }
 
@@ -1766,7 +1766,7 @@ function buildPriceMap(
     itemId: number;
     avg24h: string | null;
     avg7d: string | null;
-    avg30d: string | null;
+    avg14d: string | null;
   }[],
 ): PriceMap {
   const priceMap: PriceMap = new Map(
@@ -1775,7 +1775,7 @@ function buildPriceMap(
   priceMap.set(COIN_ITEM_ID, {
     avg24h: String(COIN_GOLD_VALUE),
     avg7d: null,
-    avg30d: null,
+    avg14d: null,
   });
   return priceMap;
 }

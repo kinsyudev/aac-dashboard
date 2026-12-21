@@ -84,7 +84,7 @@ type ForItemOutput = NonNullable<
 >;
 type PriceMap = Map<
   number,
-  { avg24h: string | null; avg7d: string | null; avg30d: string | null }
+  { avg24h: string | null; avg7d: string | null; avg14d: string | null }
 >;
 type OverrideMap = Map<number, number>;
 type CraftMode = "buy" | "craft";
@@ -3259,7 +3259,6 @@ function buildResplendentScrollRightClickCraftData(
           id: craftId,
           name: `${scroll.name}: Right-click Conversion`,
           labor: 0,
-          castDelayMs: 0,
           primaryProductId: scroll.id,
           proficiency: null,
         },
@@ -3306,18 +3305,10 @@ function buildRegradeConsumableCraftItem(
     description: null,
     category,
     level: 0,
-    price: 0,
-    refund: 0,
-    bindId: 0,
-    sellable: false,
-    implId: 0,
-    fixedGrade: -1,
-    gradable: false,
-    maxStackSize: 1,
-    levelRequirement: 0,
-    levelLimit: 0,
     icon: item.icon,
     overIcon: null,
+    implId: 0,
+    grade: 0,
   };
 }
 

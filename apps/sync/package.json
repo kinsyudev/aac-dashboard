@@ -3,19 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "apply-custom-crafts": "pnpm with-env tsx src/apply-custom-crafts.ts",
-    "build-static-api-cache": "pnpm with-env tsx src/build-static-api-cache.ts",
-    "sync-items": "pnpm with-env tsx src/sync-items.ts",
-    "sync-items:refresh-crafts": "pnpm with-env tsx src/sync-items.ts --refresh-crafts",
-    "sync-items:full-refresh": "pnpm with-env tsx src/sync-items.ts --full-refresh",
-    "sync-items:notify-new": "pnpm with-env tsx src/sync-items.ts --notify-new-items",
-    "sync-prices": "pnpm with-env tsx src/sync-prices.ts",
-    "sync-prices:backfill": "pnpm with-env tsx src/sync-prices-backfill.ts",
-    "find-volume-spikes": "pnpm with-env node --import tsx src/find-volume-spikes.ts",
+    "check-new-items": "pnpm with-env tsx src/check-new-items.ts",
+    "check-new-items:seed": "pnpm with-env tsx src/check-new-items.ts --seed",
     "classify-proficiencies": "pnpm with-env tsx src/classify-proficiencies.ts",
-    "fix-handicraft-lunagems": "pnpm with-env tsx src/fix-handicraft-lunagems.ts",
-    "fix-machining-mana-seals": "pnpm with-env tsx src/fix-machining-mana-seals.ts",
-    "migrate-shopping-list-sources": "pnpm with-env tsx src/migrate-shopping-list-sources.ts",
+    "export-craft-proficiencies": "pnpm with-env tsx src/export-craft-proficiencies.ts",
     "regenerate-shopping-lists": "pnpm with-env tsx src/regenerate-shopping-lists.ts",
     "with-env": "dotenv -e ../../.env --",
     "test": "node --import tsx --test \"src/**/*.test.ts\"",
@@ -24,6 +15,7 @@
   },
   "dependencies": {
     "@acme/db": "workspace:*",
+    "@acme/game-data": "workspace:*",
     "@anthropic-ai/sdk": "^0.86.0"
   },
   "devDependencies": {
