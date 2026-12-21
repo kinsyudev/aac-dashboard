@@ -2,7 +2,6 @@ import { Suspense, useDeferredValue, useMemo, useState } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
-
 import type { RecentItem } from "~/lib/recent-searches";
 import { InlineState } from "~/component/inline-state";
 import {
