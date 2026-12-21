@@ -2,16 +2,16 @@ import type { TRPCRouterRecord } from "@trpc/server";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod/v4";
 
-import { and, desc, eq, inArray } from "@acme/db";
+import { and, desc, eq } from "@acme/db";
 import {
   items,
-  prices,
   proficiencyEnum,
   userCostumePlannerLoadouts,
   userPriceOverrides,
   userProficiencies,
 } from "@acme/db/schema";
 
+import { getLatestPrices } from "../lib/market-data";
 import { memberProcedure } from "../trpc";
 
 const plannerGradeSchema = z.enum([
@@ -210,16 +210,7 @@ export const profileRouter = {
     if (overrides.length === 0) return [];
 
     const itemIds = overrides.map((o) => o.itemId);
-    const latestPrices = await ctx.db
-      .selectDistinctOn([prices.itemId], {
-        itemId: prices.itemId,
-        avg24h: prices.avg24h,
-        avg7d: prices.avg7d,
-        avg30d: prices.avg30d,
-      })
-      .from(prices)
-      .where(inArray(prices.itemId, itemIds))
-      .orderBy(prices.itemId, desc(prices.fetchedAt));
+    const latestPrices = await getLatestPrices(itemIds);
 
     const priceMap = new Map(latestPrices.map((p) => [p.itemId, p]));
 

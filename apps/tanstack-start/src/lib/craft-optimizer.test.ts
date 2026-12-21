@@ -16,11 +16,11 @@ type TestEntry = CraftEntryLike & {
 };
 
 const priceMap = new Map([
-  [100, { avg24h: "50", avg7d: null, avg30d: null }],
-  [200, { avg24h: "9", avg7d: null, avg30d: null }],
-  [300, { avg24h: "7", avg7d: null, avg30d: null }],
-  [400, { avg24h: "2", avg7d: null, avg30d: null }],
-  [500, { avg24h: "4", avg7d: null, avg30d: null }],
+  [100, { avg24h: "50", avg7d: null, avg14d: null }],
+  [200, { avg24h: "9", avg7d: null, avg14d: null }],
+  [300, { avg24h: "7", avg7d: null, avg14d: null }],
+  [400, { avg24h: "2", avg7d: null, avg14d: null }],
+  [500, { avg24h: "4", avg7d: null, avg14d: null }],
 ]);
 
 const rootEntry: TestEntry = {

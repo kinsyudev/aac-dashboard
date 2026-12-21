@@ -1,16 +1,11 @@
 import type { TRPCRouterRecord } from "@trpc/server";
 import { z } from "zod/v4";
 
-import { desc, eq, getTableColumns, inArray } from "@acme/db";
-import {
-  craftMaterials,
-  craftProducts,
-  crafts,
-  items,
-  prices,
-} from "@acme/db/schema";
+import { eq, getTableColumns, inArray } from "@acme/db";
+import { craftMaterials, craftProducts, crafts, items } from "@acme/db/schema";
 
 import type { createTRPCContext } from "../trpc";
+import { getLatestPrices } from "../lib/market-data";
 import { memberProcedure } from "../trpc";
 
 const UNSUPPORTED_RECIPE_INGREDIENTS = new Set(["elite trader ticket"]);
@@ -65,7 +60,7 @@ type CraftDataForItem = {
     itemId: number;
     avg24h: string | null;
     avg7d: string | null;
-    avg30d: string | null;
+    avg14d: string | null;
   }[];
   subcraftsByItemId: Record<number, SubcraftEntry[]>;
 } | null;
@@ -243,18 +238,7 @@ async function getCraftDataForItem(
   // Round 4: latest prices for all BFS material ids plus the crafted item
   const pricedItemIds = [itemId, ...allMaterialItemIds];
   const latestPrices =
-    pricedItemIds.length > 0
-      ? await ctx.db
-          .selectDistinctOn([prices.itemId], {
-            itemId: prices.itemId,
-            avg24h: prices.avg24h,
-            avg7d: prices.avg7d,
-            avg30d: prices.avg30d,
-          })
-          .from(prices)
-          .where(inArray(prices.itemId, pricedItemIds))
-          .orderBy(prices.itemId, desc(prices.fetchedAt))
-      : [];
+    pricedItemIds.length > 0 ? await getLatestPrices(pricedItemIds) : [];
   return {
     item,
     crafts: supportedCraftsForItem.map((craft) => ({
@@ -417,18 +401,7 @@ async function getCraftDataForItems(
 
   const pricedItemIds = [...new Set([...rootItemIds, ...allMaterialItemIds])];
   const latestPrices =
-    pricedItemIds.length > 0
-      ? await ctx.db
-          .selectDistinctOn([prices.itemId], {
-            itemId: prices.itemId,
-            avg24h: prices.avg24h,
-            avg7d: prices.avg7d,
-            avg30d: prices.avg30d,
-          })
-          .from(prices)
-          .where(inArray(prices.itemId, pricedItemIds))
-          .orderBy(prices.itemId, desc(prices.fetchedAt))
-      : [];
+    pricedItemIds.length > 0 ? await getLatestPrices(pricedItemIds) : [];
   const latestPricesByItemId = new Map(
     latestPrices.map((price) => [price.itemId, price]),
   );
@@ -730,18 +703,7 @@ export const craftsRouter = {
         ...allMaterialItemIds,
       ].filter((value): value is number => value != null);
       const latestPrices =
-        pricedItemIds.length > 0
-          ? await ctx.db
-              .selectDistinctOn([prices.itemId], {
-                itemId: prices.itemId,
-                avg24h: prices.avg24h,
-                avg7d: prices.avg7d,
-                avg30d: prices.avg30d,
-              })
-              .from(prices)
-              .where(inArray(prices.itemId, pricedItemIds))
-              .orderBy(prices.itemId, desc(prices.fetchedAt))
-          : [];
+        pricedItemIds.length > 0 ? await getLatestPrices(pricedItemIds) : [];
 
       return {
         craft,

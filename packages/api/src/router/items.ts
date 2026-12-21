@@ -1,16 +1,15 @@
 import type { TRPCRouterRecord } from "@trpc/server";
 import { z } from "zod/v4";
 
-import { asc, desc, eq, getTableColumns, ilike, inArray, like } from "@acme/db";
-import {
-  craftMaterials,
-  craftProducts,
-  crafts,
-  items,
-  prices,
-} from "@acme/db/schema";
+import { asc, eq, getTableColumns, ilike, inArray, like } from "@acme/db";
+import { craftMaterials, craftProducts, crafts, items } from "@acme/db/schema";
 
 import type { CraftWithMaterialsAndProducts } from "./crafts";
+import {
+  getLatestMarketData,
+  getLatestPrices,
+  getMarketHistory,
+} from "../lib/market-data";
 import { memberProcedure } from "../trpc";
 import { hasUnsupportedCraftName } from "./crafts";
 
@@ -22,35 +21,23 @@ export const itemsRouter = {
       .orderBy(asc(items.category), asc(items.name));
   }),
 
-  price: memberProcedure.input(z.number().int()).query(({ ctx, input }) => {
-    return ctx.db
-      .select()
-      .from(prices)
-      .where(eq(prices.itemId, input))
-      .orderBy(desc(prices.fetchedAt))
-      .limit(1)
-      .then((rows) => rows[0] ?? null);
+  price: memberProcedure.input(z.number().int()).query(async ({ input }) => {
+    const [snapshot] = await getLatestMarketData([input]);
+    return snapshot ?? null;
   }),
 
   pricesBatch: memberProcedure
     .input(z.array(z.number().int()))
-    .query(({ ctx, input }) => {
+    .query(({ input }) => {
       if (input.length === 0) return [];
-      return ctx.db
-        .selectDistinctOn([prices.itemId])
-        .from(prices)
-        .where(inArray(prices.itemId, input))
-        .orderBy(prices.itemId, desc(prices.fetchedAt));
+      return getLatestMarketData(input);
     }),
 
   priceHistory: memberProcedure
     .input(z.number().int())
-    .query(({ ctx, input }) => {
-      return ctx.db
-        .select()
-        .from(prices)
-        .where(eq(prices.itemId, input))
-        .orderBy(desc(prices.fetchedAt));
+    .query(async ({ input }) => {
+      // Newest first, as before.
+      return (await getMarketHistory(input)).reverse();
     }),
 
   byId: memberProcedure.input(z.number().int()).query(({ ctx, input }) => {
@@ -103,18 +90,7 @@ export const itemsRouter = {
         .orderBy(items.name);
       const itemIds = itemRows.map((item) => item.id);
       const latestPrices =
-        itemIds.length > 0
-          ? await ctx.db
-              .selectDistinctOn([prices.itemId], {
-                itemId: prices.itemId,
-                avg24h: prices.avg24h,
-                avg7d: prices.avg7d,
-                avg30d: prices.avg30d,
-              })
-              .from(prices)
-              .where(inArray(prices.itemId, itemIds))
-              .orderBy(prices.itemId, desc(prices.fetchedAt))
-          : [];
+        itemIds.length > 0 ? await getLatestPrices(itemIds) : [];
       const priceMap = new Map(
         latestPrices.map((price) => [price.itemId, price]),
       );
@@ -150,11 +126,7 @@ export const itemsRouter = {
             .from(items)
             .where(eq(items.id, itemId))
             .then((rows) => rows[0] ?? null),
-          ctx.db
-            .select()
-            .from(prices)
-            .where(eq(prices.itemId, itemId))
-            .orderBy(asc(prices.fetchedAt)),
+          getMarketHistory(itemId),
           ctx.db
             .select()
             .from(crafts)
@@ -197,7 +169,7 @@ export const itemsRouter = {
             itemId: number;
             avg24h: string | null;
             avg7d: string | null;
-            avg30d: string | null;
+            avg14d: string | null;
           }[],
         };
       }
@@ -250,18 +222,7 @@ export const itemsRouter = {
       ];
 
       const [latestPrices, craftableItems] = await Promise.all([
-        materialItemIds.length > 0
-          ? ctx.db
-              .selectDistinctOn([prices.itemId], {
-                itemId: prices.itemId,
-                avg24h: prices.avg24h,
-                avg7d: prices.avg7d,
-                avg30d: prices.avg30d,
-              })
-              .from(prices)
-              .where(inArray(prices.itemId, materialItemIds))
-              .orderBy(prices.itemId, desc(prices.fetchedAt))
-          : [],
+        materialItemIds.length > 0 ? getLatestPrices(materialItemIds) : [],
         relatedItemIds.length > 0
           ? ctx.db
               .selectDistinctOn([crafts.primaryProductId], {

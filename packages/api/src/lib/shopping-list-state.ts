@@ -2,17 +2,19 @@ import { TRPCError } from "@trpc/server";
 
 import type { db } from "@acme/db/client";
 import type { shoppingLists } from "@acme/db/schema";
-import { desc, eq, getTableColumns, inArray } from "@acme/db";
+import { eq, getTableColumns, inArray } from "@acme/db";
 import {
   craftMaterials,
   craftProducts,
   crafts,
   items,
-  prices,
   shoppingListCrafts,
   shoppingListItems,
   shoppingListSources,
 } from "@acme/db/schema";
+
+import type { MarketPrice } from "./market-data";
+import { getLatestPrices } from "./market-data";
 
 const MAX_DEPTH = 8;
 const COIN_ITEM_ID = 500;
@@ -62,10 +64,7 @@ interface CraftBlueprint {
   products: ProductRow[];
   subcraftsByItemId: SubcraftMap;
 }
-type PriceRow = Pick<
-  typeof prices.$inferSelect,
-  "itemId" | "avg24h" | "avg7d" | "avg30d"
->;
+type PriceRow = MarketPrice;
 type ShoppingListRow = typeof shoppingLists.$inferSelect;
 type ShoppingListSourceRow = typeof shoppingListSources.$inferSelect;
 
@@ -202,29 +201,18 @@ function getMarketPrice(price: PriceRow | undefined): number {
   return (
     parseFinitePrice(price?.avg24h) ??
     parseFinitePrice(price?.avg7d) ??
-    parseFinitePrice(price?.avg30d) ??
+    parseFinitePrice(price?.avg14d) ??
     0
   );
 }
 
 async function fetchLatestPriceMap(
-  dbClient: DbClient | DbTx,
   itemIds: number[],
 ): Promise<Map<number, PriceRow>> {
   const uniqueItemIds = Array.from(new Set(itemIds));
   if (!uniqueItemIds.length) return new Map();
 
-  const rows = await dbClient
-    .selectDistinctOn([prices.itemId], {
-      itemId: prices.itemId,
-      avg24h: prices.avg24h,
-      avg7d: prices.avg7d,
-      avg30d: prices.avg30d,
-    })
-    .from(prices)
-    .where(inArray(prices.itemId, uniqueItemIds))
-    .orderBy(prices.itemId, desc(prices.fetchedAt));
-
+  const rows = await getLatestPrices(uniqueItemIds);
   return new Map(rows.map((row) => [row.itemId, row]));
 }
 
@@ -539,7 +527,6 @@ async function resolveAyanadUpgradeBlueprint(
     ? upgradeBlueprints
     : blueprints;
   const priceMap = await fetchLatestPriceMap(
-    dbClient,
     collectBlueprintMaterialItemIds(candidateBlueprints),
   );
   const preferredBlueprint = pickCheapestCraft(

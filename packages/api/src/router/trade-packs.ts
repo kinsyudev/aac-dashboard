@@ -1,10 +1,11 @@
 import type { TRPCRouterRecord } from "@trpc/server";
 import { z } from "zod/v4";
 
-import { desc, eq, getTableColumns, inArray } from "@acme/db";
-import { craftMaterials, crafts, items, prices } from "@acme/db/schema";
+import { eq, getTableColumns, inArray } from "@acme/db";
+import { craftMaterials, crafts, items } from "@acme/db/schema";
 
 import type { CraftWithMaterialsAndProducts } from "./crafts";
+import { getLatestPrices } from "../lib/market-data";
 import { memberProcedure } from "../trpc";
 import { hasUnsupportedCraftName } from "./crafts";
 
@@ -45,18 +46,7 @@ export const tradePacksRouter = {
       ];
 
       const latestPrices =
-        pricedItemIds.length > 0
-          ? await ctx.db
-              .selectDistinctOn([prices.itemId], {
-                itemId: prices.itemId,
-                avg24h: prices.avg24h,
-                avg7d: prices.avg7d,
-                avg30d: prices.avg30d,
-              })
-              .from(prices)
-              .where(inArray(prices.itemId, pricedItemIds))
-              .orderBy(prices.itemId, desc(prices.fetchedAt))
-          : [];
+        pricedItemIds.length > 0 ? await getLatestPrices(pricedItemIds) : [];
 
       const materialsByCraftId = materialRows.reduce(
         (acc, row) => {

@@ -121,28 +121,6 @@ export const laborOverrides = pgTable("labor_overrides", (t) => ({
   labor: t.integer().notNull(),
 }));
 
-export const prices = pgTable(
-  "prices",
-  (t) => ({
-    itemId: t
-      .integer()
-      .notNull()
-      .references(() => items.id),
-    itemName: t.text().notNull(),
-    avg24h: t.text("avg_24h"),
-    vol24h: t.text("vol_24h"),
-    avg7d: t.text("avg_7d"),
-    vol7d: t.text("vol_7d"),
-    avg30d: t.text("avg_30d"),
-    vol30d: t.text("vol_30d"),
-    fetchedAt: t.text().notNull(),
-  }),
-  (table) => [
-    primaryKey({ columns: [table.itemId, table.fetchedAt] }),
-    index("idx_prices_item_fetched").on(table.itemId, table.fetchedAt),
-  ],
-);
-
 export const discordItemAlertDestinations = pgTable(
   "discord_item_alert_destinations",
   (t) => ({
@@ -200,7 +178,6 @@ export const itemsRelations = relations(items, ({ many, one }) => ({
   craftMaterials: many(craftMaterials),
   craftProducts: many(craftProducts),
   crafts: many(crafts),
-  prices: many(prices),
   laborOverride: one(itemLaborOverrides, {
     fields: [items.id],
     references: [itemLaborOverrides.itemId],
@@ -256,13 +233,6 @@ export const laborOverridesRelations = relations(laborOverrides, ({ one }) => ({
   craft: one(crafts, {
     fields: [laborOverrides.craftId],
     references: [crafts.id],
-  }),
-}));
-
-export const pricesRelations = relations(prices, ({ one }) => ({
-  item: one(items, {
-    fields: [prices.itemId],
-    references: [items.id],
   }),
 }));
 

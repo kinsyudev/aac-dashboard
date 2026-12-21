@@ -71,20 +71,14 @@ This reads `packages/auth/script/auth-cli.ts` and outputs the auth tables schema
 
 ### 5. Sync game data
 
-Populate the database with items, crafts, and prices:
+Populate the database with items and crafts:
 
 ```bash
 # Sync items, crafts, products & materials from aa-classic.com
 pnpm --filter @acme/sync sync-items
-
-# Sync latest prices from the Google Spreadsheet
-pnpm --filter @acme/sync sync-prices
-
-# Backfill older daily price history from the SerMeatball API
-pnpm --filter @acme/sync sync-prices:backfill
 ```
 
-The spreadsheet sync remains the source of truth for ongoing prices. The backfill command only inserts older daily rows into the existing `prices` table, which lets `priceHistory` include data from before you started running the spreadsheet sync.
+Market Data is not stored. The API reads it from the aa-classic.com auction history endpoint on demand (`packages/api/src/lib/market-data.ts`) and keeps it in memory only as long as that endpoint's `Cache-Control` allows.
 
 These scripts are incremental — they skip rows already in the database and can be safely re-run. To do a full re-sync from scratch:
 
