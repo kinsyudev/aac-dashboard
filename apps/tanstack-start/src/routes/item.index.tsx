@@ -2,8 +2,6 @@ import { Suspense, useDeferredValue, useMemo, useState } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 
-import { Badge } from "@acme/ui/badge";
-
 import type { RecentItem } from "~/lib/recent-searches";
 import { InlineState } from "~/component/inline-state";
 import {
@@ -88,9 +86,6 @@ function SearchResults({
       items={results}
       emptyMessage="No items found."
       getMeta={(item) => item.category}
-      getBadge={(item) =>
-        item.sellable ? <Badge variant="secondary">Sellable</Badge> : null
-      }
       renderLink={(item, content) => (
         <Link
           to="/item/$itemId"

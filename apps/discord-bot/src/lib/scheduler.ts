@@ -1,12 +1,13 @@
-import { and, asc, eq, lte, sql } from "@acme/db";
+import type { SapphireClient } from "@sapphire/framework";
+
 import type { db as appDb } from "@acme/db/client";
+import { and, asc, eq, lte, sql } from "@acme/db";
 import {
   discordFarmNotifications,
-  discordFarmTimers,
   discordFarms,
-  items,
+  discordFarmTimers,
 } from "@acme/db/schema";
-import type { SapphireClient } from "@sapphire/framework";
+import { getItemIndex } from "@acme/game-data";
 
 import { logSchedulerEvent } from "./logging";
 import { buildReminderMessage } from "./messages";
@@ -34,7 +35,7 @@ export async function pollDueFarmNotifications(input: {
       guildId: discordFarmTimers.guildId,
       ownerDiscordUserId: discordFarmTimers.ownerDiscordUserId,
       cropName: discordFarmTimers.cropName,
-      cropIcon: items.icon,
+      cropItemId: discordFarmTimers.cropItemId,
       note: discordFarmTimers.note,
       reminderChannelId: discordFarmTimers.reminderChannelId,
       pingRoleId: discordFarmTimers.pingRoleId,
@@ -48,7 +49,6 @@ export async function pollDueFarmNotifications(input: {
       eq(discordFarmTimers.id, discordFarmNotifications.timerId),
     )
     .leftJoin(discordFarms, eq(discordFarms.id, discordFarmTimers.farmId))
-    .leftJoin(items, eq(items.id, discordFarmTimers.cropItemId))
     .where(
       and(
         eq(discordFarmNotifications.status, "pending"),
@@ -57,7 +57,15 @@ export async function pollDueFarmNotifications(input: {
       ),
     )
     .orderBy(asc(discordFarmNotifications.notifyAt))
-    .limit(25);
+    .limit(25)
+    .then(async (rows) => {
+      if (rows.length === 0) return [];
+      const itemIndex = await getItemIndex().catch(() => null);
+      return rows.map(({ cropItemId, ...row }) => ({
+        ...row,
+        cropIcon: itemIndex?.byId.get(cropItemId)?.icon ?? null,
+      }));
+    });
 
   logSchedulerEvent(input.client.logger, {
     event: "scheduler_poll",
@@ -66,8 +74,15 @@ export async function pollDueFarmNotifications(input: {
   });
 
   for (const row of dueRows) {
-    if (!shouldRetryNotification({ attemptCount: row.notificationAttemptCount })) {
-      await markNotificationFailed(input.database, row.notificationId, now, "Max delivery attempts reached.");
+    if (
+      !shouldRetryNotification({ attemptCount: row.notificationAttemptCount })
+    ) {
+      await markNotificationFailed(
+        input.database,
+        row.notificationId,
+        now,
+        "Max delivery attempts reached.",
+      );
       logSchedulerEvent(input.client.logger, {
         event: "notification_give_up",
         timerId: row.timerId,

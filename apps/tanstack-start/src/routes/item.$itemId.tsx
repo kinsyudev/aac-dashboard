@@ -85,7 +85,7 @@ type ItemDetailData = NonNullable<
 type RecipeEntry = ItemDetailData["craftedBy"][number];
 type PriceSummary = ItemDetailData["latestPrices"][number];
 type PriceHistoryEntry = ItemDetailData["priceHistory"][number];
-type MarketDepthWindow = "30d" | "7d" | "24h";
+type MarketDepthWindow = "14d" | "7d" | "24h";
 interface HistoryChartPoint {
   label: string;
   fullLabel: string;
@@ -202,7 +202,7 @@ function getMarketDepthSummary(
     avgPrice: string | null;
     volume: string | null;
   }[] = [
-    { window: "30d", avgPrice: snapshot.avg30d, volume: snapshot.vol30d },
+    { window: "14d", avgPrice: snapshot.avg14d, volume: snapshot.vol14d },
     { window: "7d", avgPrice: snapshot.avg7d, volume: snapshot.vol7d },
     { window: "24h", avgPrice: snapshot.avg24h, volume: snapshot.vol24h },
   ];
@@ -876,8 +876,8 @@ function ItemDetail({ itemId }: { itemId: number }) {
     parseMetric(latestSnapshot?.avg7d ?? null),
     data.item.name,
   );
-  const price30d = displayMarketPrice(
-    parseMetric(latestSnapshot?.avg30d ?? null),
+  const price14d = displayMarketPrice(
+    parseMetric(latestSnapshot?.avg14d ?? null),
     data.item.name,
   );
   const historyPoints: HistoryChartPoint[] = dailyHistory
@@ -925,10 +925,10 @@ function ItemDetail({ itemId }: { itemId: number }) {
               }
             />
             <ItemStat
-              label="30d Price"
-              value={price30d.value}
+              label="14d Price"
+              value={price14d.value}
               description={
-                price30d.incomplete ? "No Market Data" : price30d.detail
+                price14d.incomplete ? "No Market Data" : price14d.detail
               }
             />
             <ItemStat

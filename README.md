@@ -69,27 +69,21 @@ pnpm --filter @acme/auth generate
 
 This reads `packages/auth/script/auth-cli.ts` and outputs the auth tables schema to `packages/db/src/auth-schema.ts`.
 
-### 5. Sync game data
+### 5. Game data
 
-Populate the database with items, crafts, and prices:
+Items, Recipes and Market Data are not stored in the database. They are read on demand from the public aa-classic.com API (`packages/game-data`) and kept in memory only as long as that API's `Cache-Control` allows. The only local amendments live in `packages/game-data`:
 
-```bash
-# Sync items, crafts, products & materials from aa-classic.com
-pnpm --filter @acme/sync sync-items
+- `src/data/craft-proficiencies.json`: each Recipe's proficiency, which the API does not provide. `pnpm --filter @acme/sync classify-proficiencies` classifies new Recipes and adds them to it.
+- `src/custom-crafts.ts`: Recipes the API does not list.
 
-# Sync latest prices from the Google Spreadsheet
-pnpm --filter @acme/sync sync-prices
-
-# Backfill older daily price history from the SerMeatball API
-pnpm --filter @acme/sync sync-prices:backfill
-```
-
-The spreadsheet sync remains the source of truth for ongoing prices. The backfill command only inserts older daily rows into the existing `prices` table, which lets `priceHistory` include data from before you started running the spreadsheet sync.
-
-These scripts are incremental — they skip rows already in the database and can be safely re-run. To do a full re-sync from scratch:
+New-item Discord alerts compare the API's item index with the `item_discoveries` table:
 
 ```bash
-pnpm --filter @acme/sync sync-items:full-refresh
+# Once, to record every current item as already known
+pnpm --filter @acme/sync check-new-items:seed
+
+# On a schedule, to record and announce new items
+pnpm --filter @acme/sync check-new-items
 ```
 
 ## Authentication

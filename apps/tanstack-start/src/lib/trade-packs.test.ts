@@ -40,10 +40,10 @@ const invalidRewardItemName: RewardItemName = "Unknown Reward";
 void invalidRewardItemName;
 
 const priceMap: PriceMap = new Map([
-  [32103, { avg24h: "2.50", avg7d: null, avg30d: null }],
-  [32106, { avg24h: "8.00", avg7d: null, avg30d: null }],
-  [26880, { avg24h: "100.00", avg7d: null, avg30d: null }],
-  [10, { avg24h: "3.00", avg7d: null, avg30d: null }],
+  [32103, { avg24h: "2.50", avg7d: null, avg14d: null }],
+  [32106, { avg24h: "8.00", avg7d: null, avg14d: null }],
+  [26880, { avg24h: "100.00", avg7d: null, avg14d: null }],
+  [10, { avg24h: "3.00", avg7d: null, avg14d: null }],
 ]);
 
 const basePack: TradePack = {

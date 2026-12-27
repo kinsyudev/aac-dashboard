@@ -6,7 +6,7 @@ export type CraftModeMap = Partial<Record<number, CraftMode>>;
 export interface PriceEntry {
   avg24h: string | null;
   avg7d: string | null;
-  avg30d: string | null;
+  avg14d: string | null;
 }
 
 export type PriceMap = Map<number, PriceEntry>;
@@ -58,7 +58,7 @@ export function getMarketPrice(price: PriceEntry | null | undefined): number {
   return (
     parseFinitePrice(price?.avg24h) ??
     parseFinitePrice(price?.avg7d) ??
-    parseFinitePrice(price?.avg30d) ??
+    parseFinitePrice(price?.avg14d) ??
     0
   );
 }

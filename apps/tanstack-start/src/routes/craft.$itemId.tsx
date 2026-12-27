@@ -103,7 +103,7 @@ function getPriceSource(
   const price = priceMap.get(itemId);
   if (parseFinitePrice(price?.avg24h) != null) return "Latest 24h Market Data";
   if (parseFinitePrice(price?.avg7d) != null) return "Latest 7d Market Data";
-  if (parseFinitePrice(price?.avg30d) != null) return "Latest 30d Market Data";
+  if (parseFinitePrice(price?.avg14d) != null) return "Latest 30d Market Data";
   return "Missing Price";
 }
 

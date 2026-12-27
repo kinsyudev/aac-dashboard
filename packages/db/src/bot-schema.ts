@@ -12,7 +12,6 @@ import {
 } from "drizzle-orm/pg-core";
 
 import { user } from "./auth-schema";
-import { items } from "./game-schema";
 
 export const farmTimerDurationSourceEnum = pgEnum(
   "farm_timer_duration_source",
@@ -105,9 +104,7 @@ export const discordFarmCropOverrides = pgTable(
     farmId: uuid("farm_id")
       .notNull()
       .references(() => discordFarms.id, { onDelete: "cascade" }),
-    itemId: integer("item_id")
-      .notNull()
-      .references(() => items.id, { onDelete: "cascade" }),
+    itemId: integer("item_id").notNull(),
     durationSeconds: integer("duration_seconds").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
@@ -135,9 +132,7 @@ export const discordFarmTimers = pgTable(
     farmId: uuid("farm_id").references(() => discordFarms.id, {
       onDelete: "set null",
     }),
-    cropItemId: integer("crop_item_id")
-      .notNull()
-      .references(() => items.id, { onDelete: "restrict" }),
+    cropItemId: integer("crop_item_id").notNull(),
     cropName: text("crop_name").notNull(),
     durationSeconds: integer("duration_seconds").notNull(),
     durationSource: farmTimerDurationSourceEnum("duration_source").notNull(),
@@ -243,10 +238,6 @@ export const discordFarmCropOverridesRelations = relations(
       fields: [discordFarmCropOverrides.farmId],
       references: [discordFarms.id],
     }),
-    item: one(items, {
-      fields: [discordFarmCropOverrides.itemId],
-      references: [items.id],
-    }),
   }),
 );
 
@@ -260,10 +251,6 @@ export const discordFarmTimersRelations = relations(
     farm: one(discordFarms, {
       fields: [discordFarmTimers.farmId],
       references: [discordFarms.id],
-    }),
-    cropItem: one(items, {
-      fields: [discordFarmTimers.cropItemId],
-      references: [items.id],
     }),
     notifications: many(discordFarmNotifications),
   }),

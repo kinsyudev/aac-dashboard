@@ -1,15 +1,27 @@
 import fs from "fs";
+import { fileURLToPath } from "node:url";
 import Anthropic from "@anthropic-ai/sdk";
 
-import { eq, isNull } from "@acme/db";
-import { db } from "@acme/db/client";
-import { crafts, items, proficiencyEnum } from "@acme/db/schema";
+import { proficiencyEnum } from "@acme/db/schema";
+import {
+  getCraftIndex,
+  getCraftProficiency,
+  getItemIndex,
+} from "@acme/game-data";
 
 type Proficiency = (typeof proficiencyEnum.enumValues)[number];
 
 const PROFICIENCIES = proficiencyEnum.enumValues;
 const BATCH_SIZE = 75;
 const SKIPPED_FILE = "skipped-crafts.jsonl";
+// Craft proficiencies are not in the aa-classic.com API, so they live in this
+// committed file inside @acme/game-data.
+const PROFICIENCIES_FILE = fileURLToPath(
+  new URL(
+    "../../../packages/game-data/src/data/craft-proficiencies.json",
+    import.meta.url,
+  ),
+);
 
 const client = new Anthropic();
 
@@ -26,8 +38,9 @@ interface ClassifyResult {
 }
 
 async function classifyBatch(batch: CraftRow[]): Promise<ClassifyResult> {
-  const lines = batch.map((c) =>
-    `id=${c.id} | craft="${c.name}" | product="${c.primaryProductName ?? "?"}" | category="${c.primaryProductCategory ?? "?"}"`,
+  const lines = batch.map(
+    (c) =>
+      `id=${c.id} | craft="${c.name}" | product="${c.primaryProductName ?? "?"}" | category="${c.primaryProductCategory ?? "?"}"`,
   );
 
   const response = await client.messages.create({
@@ -51,8 +64,7 @@ ${lines.join("\n")}`,
   });
 
   const firstContentBlock = response.content[0];
-  const text =
-    firstContentBlock?.type === "text" ? firstContentBlock.text : "";
+  const text = firstContentBlock?.type === "text" ? firstContentBlock.text : "";
 
   const classified = new Map<number, Proficiency>();
   const skippedIds = new Set<number>();
@@ -81,27 +93,53 @@ ${lines.join("\n")}`,
   return { classified, skipped };
 }
 
+function readSkippedCraftIds() {
+  if (!fs.existsSync(SKIPPED_FILE)) return new Set<number>();
+  return new Set(
+    fs
+      .readFileSync(SKIPPED_FILE, "utf8")
+      .split("\n")
+      .filter((line) => line.trim().length > 0)
+      .map((line) => (JSON.parse(line) as { id: number }).id),
+  );
+}
+
 async function main() {
-  const unclassified = await db
-    .select({
-      id: crafts.id,
-      name: crafts.name,
-      primaryProductName: items.name,
-      primaryProductCategory: items.category,
-    })
-    .from(crafts)
-    .leftJoin(items, eq(crafts.primaryProductId, items.id))
-    .where(isNull(crafts.proficiency));
+  const [craftIndex, itemIndex] = await Promise.all([
+    getCraftIndex(),
+    getItemIndex(),
+  ]);
+  const skippedBefore = readSkippedCraftIds();
+  const unclassified: CraftRow[] = craftIndex.all
+    .filter(
+      (craft) =>
+        getCraftProficiency(craft.id) == null && !skippedBefore.has(craft.id),
+    )
+    .map((craft) => {
+      const product =
+        craft.primaryProductId == null
+          ? undefined
+          : itemIndex.byId.get(craft.primaryProductId);
+      return {
+        id: craft.id,
+        name: craft.name,
+        primaryProductName: product?.name ?? null,
+        primaryProductCategory: product?.category ?? null,
+      };
+    });
 
   if (unclassified.length === 0) {
     console.log("All crafts already classified.");
     return;
   }
 
-  console.log(`Classifying ${unclassified.length} crafts in batches of ${BATCH_SIZE}...`);
+  console.log(
+    `Classifying ${unclassified.length} crafts in batches of ${BATCH_SIZE}...`,
+  );
 
-  // Clear skipped file for this run
-  fs.writeFileSync(SKIPPED_FILE, "");
+  const proficiencies = JSON.parse(
+    fs.readFileSync(PROFICIENCIES_FILE, "utf8"),
+  ) as Record<string, Proficiency>;
 
   let totalClassified = 0;
   let totalSkipped = 0;
@@ -115,10 +153,10 @@ async function main() {
     const { classified, skipped } = await classifyBatch(batch);
 
     for (const [id, proficiency] of classified) {
-      await db.update(crafts).set({ proficiency }).where(eq(crafts.id, id));
+      proficiencies[String(id)] = proficiency;
     }
 
-    // Append skipped items to file
+    // Append skipped crafts so later runs don't ask about them again
     for (const item of skipped) {
       fs.appendFileSync(SKIPPED_FILE, JSON.stringify(item) + "\n");
     }
@@ -128,8 +166,16 @@ async function main() {
     console.log(`→ ${classified.size} classified, ${skipped.length} skipped`);
   }
 
-  console.log(`\nDone. ${totalClassified} classified, ${totalSkipped} skipped.`);
-  console.log(`Skipped items written to ${SKIPPED_FILE}`);
+  const sorted = Object.fromEntries(
+    Object.entries(proficiencies).sort(([a], [b]) => Number(a) - Number(b)),
+  );
+  fs.writeFileSync(PROFICIENCIES_FILE, `${JSON.stringify(sorted, null, 2)}\n`);
+
+  console.log(
+    `\nDone. ${totalClassified} classified, ${totalSkipped} skipped.`,
+  );
+  console.log(`Proficiencies written to ${PROFICIENCIES_FILE}`);
+  console.log(`Skipped crafts appended to ${SKIPPED_FILE}`);
 }
 
 main().catch((err) => {

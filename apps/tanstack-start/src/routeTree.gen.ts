@@ -32,7 +32,6 @@ import { Route as AuthErrorRouteImport } from './routes/auth.error'
 import { Route as ShoplistsInviteTokenRouteImport } from './routes/shoplists.invite.$token'
 import { Route as ApiTrpcSplatRouteImport } from './routes/api/trpc.$'
 import { Route as ApiStaticItemsAllRouteImport } from './routes/api/static/items-all'
-import { Route as ApiStaticCraftsAllRouteImport } from './routes/api/static/crafts-all'
 import { Route as ApiDevImpersonationRouteImport } from './routes/api/dev/impersonation'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
 
@@ -151,11 +150,6 @@ const ApiStaticItemsAllRoute = ApiStaticItemsAllRouteImport.update({
   path: '/api/static/items-all',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiStaticCraftsAllRoute = ApiStaticCraftsAllRouteImport.update({
-  id: '/api/static/crafts-all',
-  path: '/api/static/crafts-all',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiDevImpersonationRoute = ApiDevImpersonationRouteImport.update({
   id: '/api/dev/impersonation',
   path: '/api/dev/impersonation',
@@ -190,7 +184,6 @@ export interface FileRoutesByFullPath {
   '/simulator/': typeof SimulatorIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/dev/impersonation': typeof ApiDevImpersonationRoute
-  '/api/static/crafts-all': typeof ApiStaticCraftsAllRoute
   '/api/static/items-all': typeof ApiStaticItemsAllRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/shoplists/invite/$token': typeof ShoplistsInviteTokenRoute
@@ -214,7 +207,6 @@ export interface FileRoutesByTo {
   '/simulator': typeof SimulatorIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/dev/impersonation': typeof ApiDevImpersonationRoute
-  '/api/static/crafts-all': typeof ApiStaticCraftsAllRoute
   '/api/static/items-all': typeof ApiStaticItemsAllRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/shoplists/invite/$token': typeof ShoplistsInviteTokenRoute
@@ -243,7 +235,6 @@ export interface FileRoutesById {
   '/simulator/': typeof SimulatorIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/dev/impersonation': typeof ApiDevImpersonationRoute
-  '/api/static/crafts-all': typeof ApiStaticCraftsAllRoute
   '/api/static/items-all': typeof ApiStaticItemsAllRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/shoplists/invite/$token': typeof ShoplistsInviteTokenRoute
@@ -273,7 +264,6 @@ export interface FileRouteTypes {
     | '/simulator/'
     | '/api/auth/$'
     | '/api/dev/impersonation'
-    | '/api/static/crafts-all'
     | '/api/static/items-all'
     | '/api/trpc/$'
     | '/shoplists/invite/$token'
@@ -297,7 +287,6 @@ export interface FileRouteTypes {
     | '/simulator'
     | '/api/auth/$'
     | '/api/dev/impersonation'
-    | '/api/static/crafts-all'
     | '/api/static/items-all'
     | '/api/trpc/$'
     | '/shoplists/invite/$token'
@@ -325,7 +314,6 @@ export interface FileRouteTypes {
     | '/simulator/'
     | '/api/auth/$'
     | '/api/dev/impersonation'
-    | '/api/static/crafts-all'
     | '/api/static/items-all'
     | '/api/trpc/$'
     | '/shoplists/invite/$token'
@@ -345,7 +333,6 @@ export interface RootRouteChildren {
   AuthErrorRoute: typeof AuthErrorRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiDevImpersonationRoute: typeof ApiDevImpersonationRoute
-  ApiStaticCraftsAllRoute: typeof ApiStaticCraftsAllRoute
   ApiStaticItemsAllRoute: typeof ApiStaticItemsAllRoute
   ApiTrpcSplatRoute: typeof ApiTrpcSplatRoute
 }
@@ -513,13 +500,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiStaticItemsAllRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/static/crafts-all': {
-      id: '/api/static/crafts-all'
-      path: '/api/static/crafts-all'
-      fullPath: '/api/static/crafts-all'
-      preLoaderRoute: typeof ApiStaticCraftsAllRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/dev/impersonation': {
       id: '/api/dev/impersonation'
       path: '/api/dev/impersonation'
@@ -607,7 +587,6 @@ const rootRouteChildren: RootRouteChildren = {
   AuthErrorRoute: AuthErrorRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiDevImpersonationRoute: ApiDevImpersonationRoute,
-  ApiStaticCraftsAllRoute: ApiStaticCraftsAllRoute,
   ApiStaticItemsAllRoute: ApiStaticItemsAllRoute,
   ApiTrpcSplatRoute: ApiTrpcSplatRoute,
 }

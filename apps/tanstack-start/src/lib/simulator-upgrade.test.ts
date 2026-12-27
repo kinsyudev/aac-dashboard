@@ -31,8 +31,8 @@ void test("recommended modes always buy Ayanad conversion scrolls", () => {
       ],
     },
     new Map([
-      [ayanadScroll.item.id, { avg24h: "100", avg7d: null, avg30d: null }],
-      [scrollScrap.item.id, { avg24h: "1", avg7d: null, avg30d: null }],
+      [ayanadScroll.item.id, { avg24h: "100", avg7d: null, avg14d: null }],
+      [scrollScrap.item.id, { avg24h: "1", avg7d: null, avg14d: null }],
     ]),
     new Map(),
   );
@@ -46,7 +46,7 @@ void test("item pricing uses AH price for Ayanad conversion scrolls", () => {
   assert.equal(
     getItemPrice(
       ayanadScrollId,
-      new Map([[ayanadScrollId, { avg24h: "123", avg7d: null, avg30d: null }]]),
+      new Map([[ayanadScrollId, { avg24h: "123", avg7d: null, avg14d: null }]]),
       new Map(),
     ),
     123,
@@ -57,7 +57,7 @@ void test("merged price maps include Ayanad-only material prices", () => {
   const ayanadScrollId = 40092;
   const merged = mergePriceMaps(
     new Map(),
-    new Map([[ayanadScrollId, { avg24h: "456", avg7d: null, avg30d: null }]]),
+    new Map([[ayanadScrollId, { avg24h: "456", avg7d: null, avg14d: null }]]),
   );
 
   assert.equal(getItemPrice(ayanadScrollId, merged, new Map()), 456);
@@ -96,8 +96,8 @@ void test("Ayanad craft costing buys conversion scrolls even when craft mode is 
       ],
     },
     new Map([
-      [ayanadScroll.item.id, { avg24h: "100", avg7d: null, avg30d: null }],
-      [scrollScrap.item.id, { avg24h: "1", avg7d: null, avg30d: null }],
+      [ayanadScroll.item.id, { avg24h: "100", avg7d: null, avg14d: null }],
+      [scrollScrap.item.id, { avg24h: "1", avg7d: null, avg14d: null }],
     ]),
     new Map(),
     { [ayanadScroll.item.id]: "craft" },
@@ -124,8 +124,8 @@ void test("recommended modes only craft when the gold saved beats the labor valu
     ],
   };
   const prices = new Map([
-    [ingot.item.id, { avg24h: "100", avg7d: null, avg30d: null }],
-    [ore.item.id, { avg24h: "60", avg7d: null, avg30d: null }],
+    [ingot.item.id, { avg24h: "100", avg7d: null, avg14d: null }],
+    [ore.item.id, { avg24h: "60", avg7d: null, avg14d: null }],
   ]);
 
   // Crafting saves 40g for 100 labor: worth it at 0.3g per labor, not at 0.5g.

@@ -142,7 +142,7 @@ type CraftMode = "buy" | "craft";
 type CraftEntry = ForItemOutput["crafts"][number];
 type PriceMap = Map<
   number,
-  { avg24h: string | null; avg7d: string | null; avg30d: string | null }
+  { avg24h: string | null; avg7d: string | null; avg14d: string | null }
 >;
 type OverrideMap = Map<number, number>;
 type SubcraftMap = ForItemOutput["subcraftsByItemId"];

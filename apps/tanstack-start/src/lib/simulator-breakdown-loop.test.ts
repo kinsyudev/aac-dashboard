@@ -138,7 +138,7 @@ const ringRecipe = recipe(8215, 24023, 1, [
 ]);
 
 function marketPrice(value: number) {
-  return { avg24h: String(value), avg7d: null, avg30d: null };
+  return { avg24h: String(value), avg7d: null, avg14d: null };
 }
 
 // Live market averages on 2026-12-03. Motes is overridden to 1g: with that, the cheapest recipes

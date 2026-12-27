@@ -1,13 +1,13 @@
 import type { db as appDb } from "@acme/db/client";
 import type { farmTimerDurationSourceEnum } from "@acme/db/schema";
-import { and, asc, eq, ilike, or, sql } from "@acme/db";
+import { and, asc, eq, ilike, sql } from "@acme/db";
 import {
   discordFarmCropOverrides,
   discordFarmNotifications,
   discordFarms,
   discordFarmTimers,
-  items,
 } from "@acme/db/schema";
+import { getItemIndex, getItems } from "@acme/game-data";
 
 export type DurationSource =
   (typeof farmTimerDurationSourceEnum.enumValues)[number];
@@ -253,26 +253,27 @@ export async function cancelTimerByShortId(input: {
   return timer;
 }
 
-export async function findSeedItemsWithTimers(database: typeof appDb) {
-  const candidateItems = await database
-    .select({
-      id: items.id,
-      name: items.name,
-      description: items.description,
-      icon: items.icon,
-    })
-    .from(items)
-    .where(
-      or(
-        ilike(items.name, "%Seed%"),
-        ilike(items.name, "%Bundle%"),
-        ilike(items.name, "%Greenhouse%"),
-        ilike(items.name, "%Sapling%"),
-        ilike(items.name, "%Brazier%"),
-        ilike(items.name, "%Larder%"),
-      ),
-    )
-    .orderBy(asc(items.name));
+const PLANTABLE_NAME_PATTERN =
+  /Seed(?: Bundle)?$|Greenhouse$|Sapling$|Brazier(?:s)?$|\bLarder$/i;
+
+export async function findSeedItemsWithTimers() {
+  // Narrow by name from the item index first, then read descriptions only for
+  // those candidates.
+  const { all } = await getItemIndex();
+  const candidateIds = all
+    .filter((item) => PLANTABLE_NAME_PATTERN.test(item.name))
+    .map((item) => item.id);
+  const candidateItems = (await getItems(candidateIds))
+    .map(({ id, name, description, icon }) => ({ id, name, description, icon }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   return candidateItems.filter((item) => isLikelyPlantableTimerItem(item));
+}
+
+export async function getItemIcon(itemId: number) {
+  try {
+    return (await getItemIndex()).byId.get(itemId)?.icon ?? null;
+  } catch {
+    return null;
+  }
 }

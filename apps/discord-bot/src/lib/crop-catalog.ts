@@ -1,11 +1,11 @@
 import type { db as appDb } from "@acme/db/client";
 
+import type { CropAliasMap, CropTimerItem } from "./crop-timers";
 import {
   aliasesForItem,
   buildCropAliases,
   normalizeAlias,
 } from "./crop-timers";
-import type { CropAliasMap, CropTimerItem } from "./crop-timers";
 import { findSeedItemsWithTimers } from "./timers";
 
 export interface CropAutocompleteSuggestion {
@@ -73,12 +73,20 @@ export function setCropCatalogForTests(catalog: CropCatalog | null) {
   cropCatalogPromise = catalog == null ? null : Promise.resolve(catalog);
 }
 
-export function initializeCropCatalog(database: typeof appDb) {
-  cropCatalogPromise ??= findSeedItemsWithTimers(database).then(buildCropCatalog);
+// The database argument is kept for callers; the catalog now comes from the
+// aa-classic.com item data.
+export function initializeCropCatalog(_database?: typeof appDb) {
+  cropCatalogPromise ??= findSeedItemsWithTimers()
+    .then(buildCropCatalog)
+    .catch((error: unknown) => {
+      // Let the next call try again instead of caching the failure.
+      cropCatalogPromise = null;
+      throw error;
+    });
   return cropCatalogPromise;
 }
 
-export async function getCropCatalog(database: typeof appDb) {
+export async function getCropCatalog(database?: typeof appDb) {
   return initializeCropCatalog(database);
 }
 
@@ -150,7 +158,11 @@ function scoreAlias(query: string, alias: string) {
       let bestDistance: number | null = null;
       for (const aliasToken of aliasTokens) {
         const limit = token.length <= 4 ? 1 : 2;
-        const distance = levenshteinDistanceWithinLimit(token, aliasToken, limit);
+        const distance = levenshteinDistanceWithinLimit(
+          token,
+          aliasToken,
+          limit,
+        );
         if (distance == null) continue;
         if (bestDistance == null || distance < bestDistance) {
           bestDistance = distance;
