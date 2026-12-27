@@ -26,6 +26,7 @@ import {
   getExistingProgress,
   getListSources,
   getSourceKind,
+  normalizeSelectedCrafts,
   regenerateListState,
 } from "../lib/shopping-list-state";
 import { memberProcedure, publicProcedure } from "../trpc";
@@ -184,6 +185,25 @@ function buildListSummary<
     totalQuantity,
     primarySourceItem,
   };
+}
+
+const selectedCraftsSchema = z.record(z.string(), z.number().int());
+
+function serializeSelectedCrafts(
+  selected: Record<string, number> | null | undefined,
+): Record<string, number> {
+  return Object.fromEntries(
+    Object.entries(normalizeSelectedCrafts(selected)).map(
+      ([itemId, craftId]) => [String(itemId), craftId],
+    ),
+  );
+}
+
+function mergeSelectedCrafts(
+  current: Record<string, number>,
+  incoming?: Record<string, number>,
+): Record<string, number> {
+  return serializeSelectedCrafts({ ...current, ...(incoming ?? {}) });
 }
 
 function mergeCraftModeItemIds(current: number[], incoming?: number[]) {
@@ -607,6 +627,7 @@ export const shoppingListsRouter = {
         craftId: z.number().int(),
         quantity: z.number().int().min(1).default(1),
         craftModeItemIds: z.array(z.number().int()).default([]),
+        selectedCrafts: selectedCraftsSchema.default({}),
         name: z.string().trim().min(1).max(120).optional(),
       }),
     )
@@ -623,6 +644,7 @@ export const shoppingListsRouter = {
             ownerUserId: ctx.session.user.id,
             name,
             craftModeItemIds: input.craftModeItemIds,
+            selectedCrafts: serializeSelectedCrafts(input.selectedCrafts),
             updatedAt: new Date(),
           })
           .returning();
@@ -654,6 +676,7 @@ export const shoppingListsRouter = {
         craftId: z.number().int(),
         attempts: z.number().int().min(1).default(1),
         craftModeItemIds: z.array(z.number().int()).default([]),
+        selectedCrafts: selectedCraftsSchema.default({}),
         name: z.string().trim().min(1).max(120).optional(),
       }),
     )
@@ -679,6 +702,7 @@ export const shoppingListsRouter = {
             ownerUserId: ctx.session.user.id,
             name,
             craftModeItemIds: input.craftModeItemIds,
+            selectedCrafts: serializeSelectedCrafts(input.selectedCrafts),
             updatedAt: new Date(),
           })
           .returning();
@@ -710,6 +734,7 @@ export const shoppingListsRouter = {
         craftId: z.number().int(),
         failedRetries: z.number().int().min(1).default(1),
         craftModeItemIds: z.array(z.number().int()).default([]),
+        selectedCrafts: selectedCraftsSchema.default({}),
         name: z.string().trim().min(1).max(120).optional(),
       }),
     )
@@ -735,6 +760,7 @@ export const shoppingListsRouter = {
             ownerUserId: ctx.session.user.id,
             name,
             craftModeItemIds: input.craftModeItemIds,
+            selectedCrafts: serializeSelectedCrafts(input.selectedCrafts),
             updatedAt: new Date(),
           })
           .returning();
@@ -767,6 +793,7 @@ export const shoppingListsRouter = {
         quantity: z.number().int().min(1).default(1),
         name: z.string().trim().min(1).max(120).optional(),
         craftModeItemIds: z.array(z.number().int()).optional(),
+        selectedCrafts: selectedCraftsSchema.optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -800,6 +827,10 @@ export const shoppingListsRouter = {
             craftModeItemIds: mergeCraftModeItemIds(
               access.list.craftModeItemIds,
               input.craftModeItemIds,
+            ),
+            selectedCrafts: mergeSelectedCrafts(
+              access.list.selectedCrafts,
+              input.selectedCrafts,
             ),
             updatedAt: new Date(),
           })
@@ -835,6 +866,7 @@ export const shoppingListsRouter = {
         quantity: z.number().int().min(1).default(1),
         name: z.string().trim().min(1).max(120).optional(),
         craftModeItemIds: z.array(z.number().int()).optional(),
+        selectedCrafts: selectedCraftsSchema.optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -894,6 +926,10 @@ export const shoppingListsRouter = {
               access.list.craftModeItemIds,
               input.craftModeItemIds,
             ),
+            selectedCrafts: mergeSelectedCrafts(
+              access.list.selectedCrafts,
+              input.selectedCrafts,
+            ),
             updatedAt: new Date(),
           })
           .where(eq(shoppingLists.id, input.listId))
@@ -931,6 +967,7 @@ export const shoppingListsRouter = {
         itemId: z.number().int().optional(),
         quantity: z.number().int().min(1).optional(),
         craftModeItemIds: z.array(z.number().int()).optional(),
+        selectedCrafts: selectedCraftsSchema.optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -971,6 +1008,9 @@ export const shoppingListsRouter = {
             name: input.name?.trim() ?? access.list.name,
             craftModeItemIds:
               input.craftModeItemIds ?? access.list.craftModeItemIds,
+            selectedCrafts: input.selectedCrafts
+              ? serializeSelectedCrafts(input.selectedCrafts)
+              : access.list.selectedCrafts,
             updatedAt: new Date(),
           })
           .where(eq(shoppingLists.id, input.listId))
@@ -1357,6 +1397,7 @@ export const shoppingListsRouter = {
                 ? `${access.list.name} copy`
                 : `${access.list.name} snapshot`,
             craftModeItemIds: access.list.craftModeItemIds,
+            selectedCrafts: access.list.selectedCrafts,
             updatedAt: new Date(),
           })
           .returning();

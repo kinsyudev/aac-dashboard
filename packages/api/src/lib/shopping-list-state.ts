@@ -43,6 +43,8 @@ interface CraftEntry {
 }
 
 type SubcraftMap = Record<number, CraftEntry[]>;
+/** Produced item id -> craft id the user picked for it. */
+export type SelectedCraftMap = Record<number, number>;
 interface SnapshotItemRow {
   item: ItemRow;
   requiredQuantity: number;
@@ -190,6 +192,39 @@ function pickPreferredCraft<
   }
 
   return preferred;
+}
+
+function pickSelectedCraft<
+  T extends {
+    craft: { id: number };
+    products: { item: { id: number }; amount: number }[];
+  },
+>(entries: T[], itemId: number, selectedCrafts: SelectedCraftMap): T {
+  const selectedCraftId = selectedCrafts[itemId];
+  if (selectedCraftId != null) {
+    const selected = entries.find(
+      (entry) => entry.craft.id === selectedCraftId,
+    );
+    if (selected) return selected;
+  }
+  return pickPreferredCraft(entries, itemId);
+}
+
+/**
+ * Normalizes stored or submitted craft selections (jsonb keys are strings)
+ * into a map of produced item id to craft id, dropping invalid entries.
+ */
+export function normalizeSelectedCrafts(
+  value: Record<string, number> | null | undefined,
+): SelectedCraftMap {
+  const result: SelectedCraftMap = {};
+  for (const [itemIdRaw, craftId] of Object.entries(value ?? {})) {
+    const itemId = Number(itemIdRaw);
+    if (Number.isInteger(itemId) && Number.isInteger(craftId)) {
+      result[itemId] = craftId;
+    }
+  }
+  return result;
 }
 
 function parseFinitePrice(value: string | null | undefined): number | null {
@@ -595,6 +630,7 @@ function buildSnapshot(
   craftModeSet: Set<number>,
   subcraftMap: SubcraftMap,
   quantity: number,
+  selectedCrafts: SelectedCraftMap = {},
 ): Snapshot {
   const itemCounts = new Map<number, SnapshotItemRow>();
   const craftCounts = new Map<number, SnapshotCraftRow>();
@@ -620,7 +656,11 @@ function buildSnapshot(
       const subcraftEntries = subcraftMap[material.item.id];
       const isCraftable = depth < MAX_DEPTH && !!subcraftEntries?.length;
       if (craftModeSet.has(material.item.id) && isCraftable) {
-        const subcraft = pickPreferredCraft(subcraftEntries, material.item.id);
+        const subcraft = pickSelectedCraft(
+          subcraftEntries,
+          material.item.id,
+          selectedCrafts,
+        );
         const producedAmount =
           subcraft.products.find(
             (product) => product.item.id === material.item.id,
@@ -744,6 +784,7 @@ function buildSnapshotForSimulatorSource(
   ayanadBlueprint: CraftBlueprint | null,
   craftModeSet: Set<number>,
   quantity: number,
+  selectedCrafts: SelectedCraftMap,
 ): Snapshot {
   const finalUpgradeEntry: CraftEntry | null = ayanadBlueprint
     ? {
@@ -766,6 +807,7 @@ function buildSnapshotForSimulatorSource(
       craftModeSet,
       blueprint.subcraftsByItemId,
       quantity,
+      selectedCrafts,
     ),
     finalUpgradeEntry
       ? buildSnapshot(
@@ -773,6 +815,7 @@ function buildSnapshotForSimulatorSource(
           craftModeSet,
           ayanadBlueprint?.subcraftsByItemId ?? blueprint.subcraftsByItemId,
           1,
+          selectedCrafts,
         )
       : { items: [], crafts: [] },
   ]);
@@ -784,6 +827,7 @@ async function buildSnapshotForResealSimulatorSource(
   ayanadBlueprint: CraftBlueprint | null,
   craftModeSet: Set<number>,
   failedRetries: number,
+  selectedCrafts: SelectedCraftMap,
 ): Promise<Snapshot> {
   const manaSealBlueprint = await resolvePrimaryCraftBlueprintForItemName(
     dbClient,
@@ -826,6 +870,7 @@ async function buildSnapshotForResealSimulatorSource(
       craftModeSet,
       blueprint.subcraftsByItemId,
       1,
+      selectedCrafts,
     ),
     buildSnapshot(
       {
@@ -836,6 +881,7 @@ async function buildSnapshotForResealSimulatorSource(
       craftModeSet,
       manaSealBlueprint.subcraftsByItemId,
       manaSealBatches,
+      selectedCrafts,
     ),
     finalUpgradeEntry
       ? buildSnapshot(
@@ -843,6 +889,7 @@ async function buildSnapshotForResealSimulatorSource(
           craftModeSet,
           ayanadBlueprint?.subcraftsByItemId ?? blueprint.subcraftsByItemId,
           1,
+          selectedCrafts,
         )
       : { items: [], crafts: [] },
   ]);
@@ -852,6 +899,7 @@ async function buildSourceSnapshot(
   tx: DbTx,
   source: ShoppingListSourceRow,
   craftModeSet: Set<number>,
+  selectedCrafts: SelectedCraftMap,
 ): Promise<Snapshot> {
   const blueprint = await fetchCraftBlueprint(tx, source.craftId);
 
@@ -866,6 +914,7 @@ async function buildSourceSnapshot(
       ayanadBlueprint,
       craftModeSet,
       source.quantity,
+      selectedCrafts,
     );
   }
 
@@ -881,6 +930,7 @@ async function buildSourceSnapshot(
       ayanadBlueprint,
       craftModeSet,
       source.quantity,
+      selectedCrafts,
     );
   }
 
@@ -893,6 +943,7 @@ async function buildSourceSnapshot(
     craftModeSet,
     blueprint.subcraftsByItemId,
     source.quantity,
+    selectedCrafts,
   );
 }
 
@@ -984,6 +1035,7 @@ export async function regenerateListState(
   },
 ) {
   const craftModeSet = new Set(list.craftModeItemIds);
+  const selectedCrafts = normalizeSelectedCrafts(list.selectedCrafts);
   const sources = await getListSources(tx, list.id);
   assertValidListSources(sources);
   const snapshot = mergeSnapshots(
@@ -994,7 +1046,9 @@ export async function regenerateListState(
             a.position - b.position ||
             a.createdAt.getTime() - b.createdAt.getTime(),
         )
-        .map((source) => buildSourceSnapshot(tx, source, craftModeSet)),
+        .map((source) =>
+          buildSourceSnapshot(tx, source, craftModeSet, selectedCrafts),
+        ),
     ),
   );
 
@@ -1018,6 +1072,7 @@ export async function getComputedUsage(
   },
 ) {
   const craftModeSet = new Set(list.craftModeItemIds);
+  const selectedCrafts = normalizeSelectedCrafts(list.selectedCrafts);
   const [itemRows, craftRows] = state
     ? [state.itemRows, state.craftRows]
     : await Promise.all([
@@ -1060,6 +1115,7 @@ export async function getComputedUsage(
         craftModeSet,
         blueprint.subcraftsByItemId,
         row.stockCount,
+        selectedCrafts,
       );
 
       for (const item of snapshot.items) {

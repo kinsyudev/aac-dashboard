@@ -29,6 +29,12 @@ export const shoppingLists = pgTable(
       .$type<number[]>()
       .notNull()
       .default(sql`'[]'::jsonb`),
+    /** Produced item id -> craft id chosen for that subcraft. */
+    selectedCrafts: t
+      .jsonb()
+      .$type<Record<string, number>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     createdAt: t.timestamp().notNull().defaultNow(),
     updatedAt: t.timestamp().notNull().defaultNow(),
   }),

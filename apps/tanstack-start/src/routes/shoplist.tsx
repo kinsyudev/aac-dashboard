@@ -821,7 +821,14 @@ function ShoplistDetail({
       ),
     [craftModeSet],
   );
-  const selectedCrafts = useMemo(() => parseSelectedCrafts(sel), [sel]);
+  const selectedCrafts = useMemo<SelectedCraftMap>(() => {
+    const existingSelections = Object.fromEntries(
+      Object.entries(existingList.data?.list.selectedCrafts ?? {}).map(
+        ([itemId, craftId]) => [Number(itemId), craftId],
+      ),
+    );
+    return { ...existingSelections, ...parseSelectedCrafts(sel) };
+  }, [existingList.data?.list.selectedCrafts, sel]);
   const [collapsedCraftIds, setCollapsedCraftIds] = useState<Set<number>>(
     () => new Set(),
   );
@@ -990,6 +997,12 @@ function ShoplistDetail({
   const persistList = useMutation({
     mutationFn: async () => {
       const craftModeItemIds = Array.from(craftModeSet);
+      const selectedCraftsInput = Object.fromEntries(
+        Object.entries(selectedCrafts).map(([itemId, craftId]) => [
+          String(itemId),
+          craftId,
+        ]),
+      );
       if (isSimulator) {
         if (!simItemId || !simulatorMainCraft) {
           throw new Error("Simulator source unavailable.");
@@ -1003,6 +1016,7 @@ function ShoplistDetail({
             craftId: simulatorMainCraft.craft.id,
             quantity: effectiveQty,
             craftModeItemIds,
+            selectedCrafts: selectedCraftsInput,
           });
         }
         if (isResealSimulator) {
@@ -1011,6 +1025,7 @@ function ShoplistDetail({
             craftId: simulatorMainCraft.craft.id,
             failedRetries: effectiveQty,
             craftModeItemIds,
+            selectedCrafts: selectedCraftsInput,
             name: listName.trim() || undefined,
           });
         }
@@ -1019,6 +1034,7 @@ function ShoplistDetail({
           craftId: simulatorMainCraft.craft.id,
           attempts: effectiveQty,
           craftModeItemIds,
+          selectedCrafts: selectedCraftsInput,
           name: listName.trim() || undefined,
         });
       }
@@ -1034,6 +1050,7 @@ function ShoplistDetail({
           craftId,
           quantity: effectiveQty,
           craftModeItemIds,
+          selectedCrafts: selectedCraftsInput,
           name: listName.trim() || undefined,
         });
       }
@@ -1044,6 +1061,7 @@ function ShoplistDetail({
           craftId,
           quantity: effectiveQty,
           craftModeItemIds,
+          selectedCrafts: selectedCraftsInput,
           name: undefined,
         });
       }
@@ -1052,6 +1070,7 @@ function ShoplistDetail({
         craftId,
         quantity: effectiveQty,
         craftModeItemIds,
+        selectedCrafts: selectedCraftsInput,
         name: listName.trim() || undefined,
       });
     },
