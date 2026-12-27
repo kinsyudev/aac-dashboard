@@ -361,6 +361,23 @@ export function initAuth<
               return;
             }
 
+            const storedRole = await db.query.appUserRole.findFirst({
+              columns: { role: true },
+              where: eq(appUserRole.userId, sessionData.userId),
+            });
+
+            // Admins granted in the database skip the Discord guild/role check,
+            // like the AUTH_ALLOWED_DISCORD_IDS bypass list. Members are still
+            // re-checked so losing the Discord role still revokes sign-in.
+            if (storedRole?.role === "admin") {
+              logAuthDebug("session-create:allow-stored-admin", {
+                userId: sessionData.userId,
+                discordAccountId: discordAccount.accountId,
+                role: storedRole.role,
+              });
+              return;
+            }
+
             const hasDiscordAccess = await ensureDiscordAccess({
               accountRowId: discordAccount.id,
               discordAccountId: discordAccount.accountId,

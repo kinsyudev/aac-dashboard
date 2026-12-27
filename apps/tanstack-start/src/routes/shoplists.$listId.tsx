@@ -251,6 +251,25 @@ function ShoppingListDetailPage() {
       ),
     [data.list.craftModeItemIds],
   );
+  const savedSelectedCrafts = useMemo<SelectedCraftMap>(
+    () =>
+      Object.fromEntries(
+        Object.entries(data.list.selectedCrafts).map(([itemId, craftId]) => [
+          Number(itemId),
+          craftId,
+        ]),
+      ),
+    [data.list.selectedCrafts],
+  );
+  const savedSelectedCraftsSearch = useMemo(
+    () =>
+      Object.entries(savedSelectedCrafts)
+        .map(([itemId, craftId]) => [Number(itemId), craftId] as const)
+        .sort(([left], [right]) => left - right)
+        .map(([itemId, craftId]) => `${itemId}:${craftId}`)
+        .join(",") || undefined,
+    [savedSelectedCrafts],
+  );
   const coinRow = useMemo(
     () => data.items.find((item) => isCoinItem(item)) ?? null,
     [data.items],
@@ -725,6 +744,7 @@ function ShoppingListDetailPage() {
                           ? "reseal"
                           : "salvage",
                       sub: data.list.craftModeItemIds.join(",") || undefined,
+                      sel: savedSelectedCraftsSearch,
                       listId,
                     }}
                   >
@@ -848,6 +868,7 @@ function ShoppingListDetailPage() {
                             qty: source.quantity,
                             sub:
                               data.list.craftModeItemIds.join(",") || undefined,
+                            sel: savedSelectedCraftsSearch,
                             listId,
                             sourceId: source.id,
                           }}
@@ -1134,6 +1155,7 @@ function ShoppingListDetailPage() {
                           itemName={itemRow.item.name}
                           remainingQuantity={itemRow.remainingQuantity}
                           initialModes={savedCraftModes}
+                          initialSelectedCrafts={savedSelectedCrafts}
                           modes={recipeCraftModes[itemRow.itemId]}
                           selectedCrafts={recipeSelectedCrafts[itemRow.itemId]}
                           collapsedCraftIds={
@@ -1418,6 +1440,7 @@ function InlineRecipePreview({
   itemName,
   remainingQuantity,
   initialModes,
+  initialSelectedCrafts,
   modes,
   selectedCrafts,
   collapsedCraftIds,
@@ -1432,6 +1455,7 @@ function InlineRecipePreview({
   itemName: string;
   remainingQuantity: number;
   initialModes: ModesMap;
+  initialSelectedCrafts: SelectedCraftMap;
   modes?: ModesMap;
   selectedCrafts?: SelectedCraftMap;
   collapsedCraftIds?: Set<number>;
@@ -1444,7 +1468,7 @@ function InlineRecipePreview({
 }) {
   const trpc = useTRPC();
   const effectiveModes = modes ?? initialModes;
-  const effectiveSelectedCrafts = selectedCrafts ?? {};
+  const effectiveSelectedCrafts = selectedCrafts ?? initialSelectedCrafts;
   const craftQuery = useQuery(trpc.crafts.forItem.queryOptions(itemId));
   const craftData = craftQuery.data ?? null;
 
