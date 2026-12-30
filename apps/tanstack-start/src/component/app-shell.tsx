@@ -147,7 +147,7 @@ export function AppShell({
       <aside
         aria-label="Primary"
         className={cn(
-          "sticky top-0 hidden h-dvh w-56 shrink-0 flex-col lg:flex",
+          "sticky top-0 hidden h-dvh w-[220px] shrink-0 flex-col lg:flex",
           collapsed && "lg:hidden",
         )}
       >
@@ -276,7 +276,7 @@ function TopBar({
   return (
     <div
       className={cn(
-        "bg-background/85 sticky top-0 z-30 flex h-10 items-center gap-2 border-b px-2 backdrop-blur lg:hidden",
+        "bg-background/85 sticky top-0 z-30 flex h-9 items-center gap-2 border-b px-2 backdrop-blur lg:hidden",
         collapsed && "lg:static lg:flex lg:rounded-t-lg lg:bg-transparent",
       )}
     >
@@ -349,7 +349,7 @@ function SidebarContents({
     .filter((entry) => entry.items.length > 0);
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-1 px-2 py-2">
+    <div className="flex h-full min-h-0 flex-col gap-0.5 px-2 py-2">
       <div className="flex items-center gap-1">
         <Link
           to="/"
@@ -377,18 +377,18 @@ function SidebarContents({
       <button
         type="button"
         onClick={onOpenCommandMenu}
-        className="text-muted-foreground hover:text-foreground bg-background/60 hover:bg-background mt-1 mb-2 flex h-7 items-center gap-2 rounded-md border px-2 text-[12px] shadow-xs transition-colors duration-100"
+        className="text-muted-foreground hover:text-foreground bg-background/60 hover:bg-background mt-1 mb-2 flex h-[26px] items-center gap-2 rounded-md border px-2 text-[12px] shadow-xs transition-colors duration-100"
       >
         <Search className="size-3.5" aria-hidden="true" />
         <span className="flex-1 text-left">Search…</span>
         <KbdGroup keys={[modKey, "K"]} className="max-lg:hidden" />
       </button>
 
-      <nav className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+      <nav className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto">
         {groups.map(({ group, items }) => (
           <div key={group} className="flex flex-col gap-px">
             {NAV_GROUP_LABELS[group] ? (
-              <p className="text-muted-foreground px-2 pb-1 text-[11px] font-medium">
+              <p className="text-muted-foreground px-2 pb-0.5 text-[11px] font-medium">
                 {NAV_GROUP_LABELS[group]}
               </p>
             ) : null}
@@ -426,7 +426,7 @@ function SidebarLink({ item, active }: { item: NavItem; active: boolean }) {
       title={`${item.label}  ·  G then ${item.goKey.toUpperCase()}`}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group flex h-[26px] items-center gap-2 rounded-md px-2 text-[13px] font-medium transition-colors duration-100",
+        "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group flex h-6 items-center gap-2 rounded-[5px] px-2 text-[13px] font-medium transition-colors duration-100",
         active && "bg-sidebar-accent text-sidebar-accent-foreground",
       )}
     >
