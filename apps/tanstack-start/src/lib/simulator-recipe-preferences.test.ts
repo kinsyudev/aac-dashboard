@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  applyMaterialRecipeChoices,
+  parseMaterialRecipeChoices,
   parseSimulatorCraftModePreferences,
   parseSimulatorRecipePreferences,
   pickPreferredSimulatorRecipe,
@@ -95,4 +97,31 @@ void test("pickPreferredSimulatorRecipe falls back to cheapest when saved craft 
   assert.equal(result.selected.craft.id, 20);
   assert.equal(result.cheapest.craft.id, 20);
   assert.equal(result.source, "cheapest");
+});
+
+void test("parseMaterialRecipeChoices keeps integer item and craft ids only", () => {
+  assert.deepEqual(
+    parseMaterialRecipeChoices('{"12":34,"x":5,"7":"8","9":"nope"}'),
+    { 12: 34, 7: 8 },
+  );
+  assert.deepEqual(parseMaterialRecipeChoices("[1,2]"), {});
+  assert.deepEqual(parseMaterialRecipeChoices("{bad json"), {});
+});
+
+void test("applyMaterialRecipeChoices narrows a material to its chosen recipe", () => {
+  const map = {
+    1: [{ craft: { id: 10 } }, { craft: { id: 11 } }],
+    2: [{ craft: { id: 20 } }, { craft: { id: 21 } }],
+  };
+  const next = applyMaterialRecipeChoices(map, { 1: 11 });
+
+  assert.deepEqual(next[1], [{ craft: { id: 11 } }]);
+  assert.equal(next[2], map[2]);
+  assert.equal(map[1].length, 2);
+});
+
+void test("applyMaterialRecipeChoices ignores stale choices and returns the same map", () => {
+  const map = { 1: [{ craft: { id: 10 } }, { craft: { id: 11 } }] };
+
+  assert.equal(applyMaterialRecipeChoices(map, { 1: 99, 5: 10 }), map);
 });
