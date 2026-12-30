@@ -1,6 +1,11 @@
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import {
+  Link,
+  useNavigate,
+  useRouter,
+  useRouterState,
+} from "@tanstack/react-router";
 import {
   Check,
   ChevronDown,
@@ -35,6 +40,7 @@ import type { NavItem, ViewerAccess } from "~/lib/navigation";
 import { authClient } from "~/auth/client";
 import { CommandMenu } from "~/component/command-menu";
 import { ShortcutsDialog } from "~/component/shortcuts-dialog";
+import { authGateQueryOptions } from "~/lib/auth-gate";
 import {
   focusPageSearch,
   useGlobalHotkeys,
@@ -93,8 +99,11 @@ export function AppShell({
 
   const signOut = React.useCallback(async () => {
     await authClient.signOut();
-    await navigate({ href: "/", replace: true });
-  }, [navigate]);
+    // A full load drops every cached access check along with the session.
+    window.location.assign("/");
+  }, []);
+
+  useWarmToolRoutes(viewer);
 
   useGlobalHotkeys({
     onCommandMenu: () => {
@@ -193,6 +202,55 @@ export function AppShell({
       />
     </div>
   );
+}
+
+/**
+ * Once the browser is idle, download the code for every Tool the viewer can
+ * open, so the first visit to a Tool only waits on its own data.
+ */
+function useWarmToolRoutes(viewer: ViewerAccess | undefined) {
+  const router = useRouter();
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const canMember = viewer?.canAccessMember ?? false;
+  const canAdmin = viewer?.canAccessAdmin ?? false;
+
+  React.useEffect(() => {
+    if (!canMember && !canAdmin) return;
+    const targets = NAV_ITEMS.filter((item) =>
+      canSeeNavItem(item, {
+        canAccessMember: canMember,
+        canAccessAdmin: canAdmin,
+      }),
+    ).map((item) => item.to);
+
+    const warm = () => {
+      // Seed the access checks that Tool layouts run before rendering.
+      if (canMember) {
+        void queryClient.prefetchQuery(
+          trpc.auth.requireMember.queryOptions(undefined, authGateQueryOptions),
+        );
+      }
+      if (canAdmin) {
+        void queryClient.prefetchQuery(
+          trpc.auth.requireAdmin.queryOptions(undefined, authGateQueryOptions),
+        );
+      }
+      for (const to of targets) {
+        for (const match of router.matchRoutes(to, {})) {
+          const route = router.looseRoutesById[match.routeId];
+          if (route) void router.loadRouteChunk(route).catch(() => undefined);
+        }
+      }
+    };
+
+    if ("requestIdleCallback" in window) {
+      const id = window.requestIdleCallback(warm, { timeout: 3000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = setTimeout(warm, 1500);
+    return () => clearTimeout(id);
+  }, [router, trpc, queryClient, canMember, canAdmin]);
 }
 
 /** Slim header: always present on small screens, and on desktop only while the sidebar is hidden. */

@@ -17,6 +17,7 @@ import { Toaster } from "@acme/ui/toast";
 
 import { AppShell } from "~/component/app-shell";
 import { StatusPage } from "~/component/status-page";
+import { authGateQueryOptions } from "~/lib/auth-gate";
 import {
   buildMetaTags,
   getAppName,
@@ -50,7 +51,7 @@ export const Route = createRootRouteWithContext<{
   }),
   loader: async ({ context }) => {
     const viewer = await context.queryClient.fetchQuery(
-      context.trpc.auth.getViewer.queryOptions(),
+      context.trpc.auth.getViewer.queryOptions(undefined, authGateQueryOptions),
     );
     // eslint-disable-next-line no-restricted-properties
     const isDevelopment = process.env.NODE_ENV === "development";
@@ -77,42 +78,33 @@ function RootComponent() {
   );
 }
 
+/**
+ * Thin accent bar shown while a navigation is waiting on route loaders.
+ * It only appears after a short delay so instant navigations never flash.
+ */
 function NavigationProgress() {
-  const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const [isMounted, setIsMounted] = React.useState(false);
+  const isLoading = useRouterState({ select: (s) => s.status === "pending" });
   const [isVisible, setIsVisible] = React.useState(false);
-  const previousPathnameRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
-    setIsMounted(true);
-  }, []);
-
-  React.useEffect(() => {
-    if (!isMounted) return;
-
-    if (previousPathnameRef.current === null) {
-      previousPathnameRef.current = pathname;
+    if (!isLoading) {
+      setIsVisible(false);
       return;
     }
-
-    if (previousPathnameRef.current === pathname) return;
-
-    previousPathnameRef.current = pathname;
-    setIsVisible(true);
-
-    const timeoutId = window.setTimeout(() => {
-      setIsVisible(false);
-    }, 300);
-
+    const timeoutId = window.setTimeout(() => setIsVisible(true), 120);
     return () => window.clearTimeout(timeoutId);
-  }, [isMounted, pathname]);
+  }, [isLoading]);
 
-  if (!isMounted || !isVisible) return null;
+  if (!isVisible) return null;
 
   return (
     <div
+      role="progressbar"
+      aria-label="Loading page"
       className="bg-primary pointer-events-none fixed top-0 left-0 z-[60] h-0.5"
-      style={{ animation: "nav-progress 300ms ease-out forwards" }}
+      style={{
+        animation: "nav-progress 2.5s cubic-bezier(0.1, 0.7, 0.3, 1) forwards",
+      }}
     />
   );
 }

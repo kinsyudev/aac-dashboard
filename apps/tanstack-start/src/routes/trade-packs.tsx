@@ -27,6 +27,7 @@ import { InlineState } from "~/component/inline-state";
 import { Metric } from "~/component/metric";
 import { PageHeading, PageShell } from "~/component/page-composition";
 import tradePackData from "~/data/trade-packs.generated.json";
+import { authGateQueryOptions } from "~/lib/auth-gate";
 import {
   calculatePackMetrics,
   filterTradePacks,
@@ -74,7 +75,10 @@ export const Route = createFileRoute("/trade-packs")({
   }),
   loader: async ({ context }) => {
     await context.queryClient.fetchQuery(
-      context.trpc.auth.requireMember.queryOptions(),
+      context.trpc.auth.requireMember.queryOptions(
+        undefined,
+        authGateQueryOptions,
+      ),
     );
   },
   component: TradePacksPage,

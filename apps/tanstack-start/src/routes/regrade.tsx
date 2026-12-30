@@ -36,6 +36,7 @@ import {
   RecipeItemRow,
   RecipeLegend,
 } from "~/component/recipe-breakdown";
+import { authGateQueryOptions } from "~/lib/auth-gate";
 import { canCraftProcGlowing } from "~/lib/glowing-crafts";
 import { resolveTieredManaSealName } from "~/lib/mana-seal";
 import { buildMetaTags, buildPageTitle } from "~/lib/metadata";
@@ -158,7 +159,10 @@ export const Route = createFileRoute("/regrade")({
   }),
   loader: async ({ context }) => {
     await context.queryClient.fetchQuery(
-      context.trpc.auth.requireAdmin.queryOptions(),
+      context.trpc.auth.requireAdmin.queryOptions(
+        undefined,
+        authGateQueryOptions,
+      ),
     );
     await context.queryClient.fetchQuery(
       context.trpc.profile.getUserData.queryOptions(),
