@@ -8,9 +8,21 @@ runs:
     - uses: actions/setup-node@v6
       with:
         node-version-file: ".nvmrc"
+        # Restores the pnpm store between runs, so installs link packages
+        # instead of downloading them.
+        cache: pnpm
+
+    # Restores Turborepo's local cache, so lint, format and typecheck skip
+    # packages that did not change since the last run on this branch or main.
+    - uses: actions/cache@v4
+      with:
+        path: .turbo/cache
+        key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
+        restore-keys: |
+          turbo-${{ runner.os }}-${{ github.job }}-
 
     - shell: bash
       run: pnpm add -g turbo
 
     - shell: bash
-      run: pnpm install
+      run: pnpm install --frozen-lockfile

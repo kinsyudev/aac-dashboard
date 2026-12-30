@@ -1,0 +1,16 @@
+**/node_modules
+**/.output
+**/.nitro
+**/.turbo
+**/.cache
+**/.tanstack
+.git
+.github
+.scratch
+.vscode
+.env
+.env*.local
+docs
+pack_data.json
+Dockerfile
+.dockerignore
