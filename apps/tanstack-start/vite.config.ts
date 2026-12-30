@@ -34,6 +34,11 @@ function getFsAllowList() {
 }
 
 export default defineConfig({
+  build: {
+    // Skips gzipping every chunk just to print its size, which only slows
+    // down the Railway build.
+    reportCompressedSize: false,
+  },
   server: {
     fs: {
       allow: getFsAllowList(),
