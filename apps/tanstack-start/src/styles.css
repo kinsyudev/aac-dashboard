@@ -63,6 +63,8 @@
   }
   html {
     color-scheme: light;
+    /* Slightly denser than the browser default: text-sm lands near 13px, and spacing scales with it. */
+    font-size: 15px;
   }
   html.dark {
     color-scheme: dark;

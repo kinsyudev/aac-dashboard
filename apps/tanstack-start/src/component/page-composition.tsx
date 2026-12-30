@@ -25,7 +25,7 @@ export function PageShell({
     <main
       data-layout={layout}
       className={cn(
-        "mx-auto flex w-full min-w-0 flex-col gap-8 px-4 py-6 sm:px-6 sm:py-8 lg:px-10",
+        "mx-auto flex w-full min-w-0 flex-col gap-6 px-4 py-5 sm:px-6 sm:py-6 lg:px-8",
         layoutClasses[layout],
         className,
       )}
@@ -60,7 +60,7 @@ export function PageHeading({
           {identity ? <div className="shrink-0">{identity}</div> : null}
           <div className="min-w-0">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <h1 className="min-w-0 text-2xl font-semibold tracking-tight text-pretty">
+              <h1 className="min-w-0 text-xl font-semibold tracking-tight text-pretty">
                 {title}
               </h1>
               {badges}
@@ -100,13 +100,13 @@ export function PageSection({
   return (
     <section
       aria-labelledby={headingId}
-      className={cn("flex min-w-0 flex-col gap-4 border-t pt-5", className)}
+      className={cn("flex min-w-0 flex-col gap-3 border-t pt-4", className)}
     >
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
           <h2
             id={headingId}
-            className="text-[15px] font-semibold tracking-tight"
+            className="text-[14px] font-semibold tracking-tight"
           >
             {title}
           </h2>

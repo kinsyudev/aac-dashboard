@@ -57,14 +57,14 @@ function HomePage() {
 
   return (
     <PageShell layout="landing">
-      <section className="flex flex-col gap-3 pt-4 sm:pt-10">
+      <section className="flex flex-col gap-2 pt-2 sm:pt-6">
         <p className="text-muted-foreground text-[13px] font-medium">
           ArcheAge Classic Tools
         </p>
-        <h1 className="max-w-2xl text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+        <h1 className="max-w-xl text-2xl font-semibold tracking-tight text-balance sm:text-[28px] sm:leading-tight">
           Plan crafts, compare margins, and keep your material runs organized.
         </h1>
-        <p className="text-muted-foreground max-w-2xl text-[15px] text-pretty">
+        <p className="text-muted-foreground max-w-2xl text-sm text-pretty">
           {session
             ? `Connected as ${session.user.name}. `
             : "Sign in with Discord to access member tools and save profile pricing. "}
@@ -86,10 +86,10 @@ function HomePage() {
             <li key={item.to}>
               <Link
                 to={item.to}
-                className="hover:bg-accent group flex items-center gap-3 px-3 py-3 transition-colors duration-100 sm:px-4"
+                className="hover:bg-accent group flex items-center gap-3 px-3 py-2 transition-colors duration-100 sm:px-4"
               >
-                <span className="bg-muted text-muted-foreground group-hover:text-foreground flex size-8 shrink-0 items-center justify-center rounded-md border transition-colors duration-100">
-                  <item.icon className="size-4" aria-hidden="true" />
+                <span className="bg-muted text-muted-foreground group-hover:text-foreground flex size-7 shrink-0 items-center justify-center rounded-md border transition-colors duration-100">
+                  <item.icon className="size-3.5" aria-hidden="true" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[13px] font-medium">
@@ -105,7 +105,7 @@ function HomePage() {
                   className="hidden shrink-0 opacity-70 group-hover:opacity-100 sm:inline-flex"
                 />
                 <ArrowRight
-                  className="text-muted-foreground size-4 shrink-0 transition-transform duration-100 group-hover:translate-x-0.5"
+                  className="text-muted-foreground size-3.5 shrink-0 transition-transform duration-100 group-hover:translate-x-0.5"
                   aria-hidden="true"
                 />
               </Link>

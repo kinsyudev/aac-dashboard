@@ -147,7 +147,7 @@ export function AppShell({
       <aside
         aria-label="Primary"
         className={cn(
-          "sticky top-0 hidden h-dvh w-60 shrink-0 flex-col lg:flex",
+          "sticky top-0 hidden h-dvh w-56 shrink-0 flex-col lg:flex",
           collapsed && "lg:hidden",
         )}
       >
@@ -276,7 +276,7 @@ function TopBar({
   return (
     <div
       className={cn(
-        "bg-background/85 sticky top-0 z-30 flex h-11 items-center gap-2 border-b px-2 backdrop-blur lg:hidden",
+        "bg-background/85 sticky top-0 z-30 flex h-10 items-center gap-2 border-b px-2 backdrop-blur lg:hidden",
         collapsed && "lg:static lg:flex lg:rounded-t-lg lg:bg-transparent",
       )}
     >
@@ -302,7 +302,7 @@ function TopBar({
       <div className="flex min-w-0 items-center gap-2 text-[13px]">
         {current ? (
           <>
-            <current.icon className="text-muted-foreground size-4 shrink-0" />
+            <current.icon className="text-muted-foreground size-3.5 shrink-0" />
             <span className="truncate font-medium">{current.label}</span>
           </>
         ) : (
@@ -349,13 +349,13 @@ function SidebarContents({
     .filter((entry) => entry.items.length > 0);
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-1 px-2.5 py-2.5">
+    <div className="flex h-full min-h-0 flex-col gap-1 px-2 py-2">
       <div className="flex items-center gap-1">
         <Link
           to="/"
-          className="hover:bg-sidebar-accent flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 transition-colors duration-100"
+          className="hover:bg-sidebar-accent flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 transition-colors duration-100"
         >
-          <span className="bg-primary text-primary-foreground flex size-5 shrink-0 items-center justify-center rounded-[5px] text-[11px] font-semibold">
+          <span className="bg-primary text-primary-foreground flex size-[18px] shrink-0 items-center justify-center rounded-[4px] text-[10px] font-semibold">
             A
           </span>
           <span className="truncate text-[13px] font-semibold">
@@ -377,14 +377,14 @@ function SidebarContents({
       <button
         type="button"
         onClick={onOpenCommandMenu}
-        className="text-muted-foreground hover:text-foreground bg-background/60 hover:bg-background mt-1 mb-2 flex h-8 items-center gap-2 rounded-md border px-2 text-[13px] shadow-xs transition-colors duration-100"
+        className="text-muted-foreground hover:text-foreground bg-background/60 hover:bg-background mt-1 mb-2 flex h-7 items-center gap-2 rounded-md border px-2 text-[12px] shadow-xs transition-colors duration-100"
       >
         <Search className="size-3.5" aria-hidden="true" />
         <span className="flex-1 text-left">Search…</span>
         <KbdGroup keys={[modKey, "K"]} className="max-lg:hidden" />
       </button>
 
-      <nav className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+      <nav className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
         {groups.map(({ group, items }) => (
           <div key={group} className="flex flex-col gap-px">
             {NAV_GROUP_LABELS[group] ? (
@@ -407,7 +407,7 @@ function SidebarContents({
         <button
           type="button"
           onClick={onShowShortcuts}
-          className="text-muted-foreground hover:text-foreground hover:bg-sidebar-accent flex h-7 items-center gap-2 rounded-md px-2 text-[12px] transition-colors duration-100"
+          className="text-muted-foreground hover:text-foreground hover:bg-sidebar-accent flex h-6 items-center gap-2 rounded-md px-2 text-[12px] transition-colors duration-100"
         >
           <Keyboard className="size-3.5" aria-hidden="true" />
           <span className="flex-1 text-left">Keyboard shortcuts</span>
@@ -426,13 +426,13 @@ function SidebarLink({ item, active }: { item: NavItem; active: boolean }) {
       title={`${item.label}  ·  G then ${item.goKey.toUpperCase()}`}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group flex h-7 items-center gap-2 rounded-md px-2 text-[13px] font-medium transition-colors duration-100",
+        "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group flex h-[26px] items-center gap-2 rounded-md px-2 text-[13px] font-medium transition-colors duration-100",
         active && "bg-sidebar-accent text-sidebar-accent-foreground",
       )}
     >
       <item.icon
         className={cn(
-          "text-muted-foreground size-4 shrink-0",
+          "text-muted-foreground size-3.5 shrink-0",
           active && "text-foreground",
         )}
         aria-hidden="true"
@@ -508,16 +508,16 @@ function UserMenu({
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent flex h-9 w-full items-center gap-2 rounded-md px-1.5 text-left transition-colors duration-100 outline-none"
+            className="hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent flex h-8 w-full items-center gap-2 rounded-md px-1.5 text-left transition-colors duration-100 outline-none"
           >
             {displaySession.user.image ? (
               <img
                 src={displaySession.user.image}
                 alt=""
-                className="size-6 shrink-0 rounded-full object-cover"
+                className="size-5 shrink-0 rounded-full object-cover"
               />
             ) : (
-              <span className="bg-muted flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold">
+              <span className="bg-muted flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold">
                 {name.slice(0, 1).toUpperCase()}
               </span>
             )}
