@@ -4,9 +4,11 @@ import type { FormEvent } from "react";
 import { Fragment, Suspense, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { ChevronRight } from "lucide-react";
 import { z } from "zod";
 
 import type { AppRouter } from "@acme/api";
+import { cn } from "@acme/ui";
 import { Button } from "@acme/ui/button";
 import { Checkbox } from "@acme/ui/checkbox";
 import { Input } from "@acme/ui/input";
@@ -23,18 +25,13 @@ import type { CraftModeMap, SimulationChain } from "~/lib/simulator-upgrade";
 import { InlineState } from "~/component/inline-state";
 import { ItemIcon } from "~/component/item-icon";
 import { PageHeading, PageShell } from "~/component/page-composition";
-import {
-  CraftModeToggle,
-  RecipeCardShell,
-  RecipeHeader,
-  RecipeItemRow,
-  RecipeLegend,
-} from "~/component/recipe-breakdown";
+import { CraftModeToggle } from "~/component/recipe-breakdown";
 import { StatCard } from "~/component/stat-card";
 import {
   pickCheapestCraft,
   shouldExpandBreakdownMaterial,
 } from "~/lib/craft-helpers";
+import { COIN_ITEM_ID } from "~/lib/craft-optimizer";
 import { canCraftProcGlowing } from "~/lib/glowing-crafts";
 import { resolveDelphinadManaSealName } from "~/lib/mana-seal";
 import { buildMetaTags, buildPageTitle, getItemIconUrl } from "~/lib/metadata";
@@ -1383,25 +1380,7 @@ function SimulatorDetail() {
   );
 }
 
-function SimulatorCraftBreakdown({
-  entry,
-  itemId,
-  priceMap,
-  overrideMap,
-  proficiencyMap,
-  subcraftMap,
-  modes,
-  setModes,
-  onSavePriceOverride,
-  collapsedCraftIds,
-  toggleCollapsed,
-  ancestorItemIds,
-  depth = 0,
-}: {
-  entry: CraftEntry;
-  itemId: number;
-  /** Items already expanded above this card, so a recipe loop is shown once instead of forever. */
-  ancestorItemIds: ReadonlySet<number>;
+interface BreakdownContext {
   priceMap: PriceMap;
   overrideMap: OverrideMap;
   proficiencyMap: ProficiencyMap;
@@ -1411,250 +1390,397 @@ function SimulatorCraftBreakdown({
   onSavePriceOverride: (itemId: number, price: number) => void;
   collapsedCraftIds: Set<number>;
   toggleCollapsed: (craftId: number) => void;
-  depth?: number;
+}
+
+/** Fixed column widths so every level of the tree lines up. */
+const BREAKDOWN_COLUMNS = {
+  mode: "w-[92px]",
+  labor: "w-14",
+  unit: "w-20",
+  total: "w-24",
+  diff: "w-20",
+} as const;
+
+function SimulatorCraftBreakdown({
+  entry,
+  itemId,
+  ancestorItemIds,
+  ...context
+}: BreakdownContext & {
+  entry: CraftEntry;
+  itemId: number;
+  /** Items already expanded above this card, so a recipe loop is shown once instead of forever. */
+  ancestorItemIds: ReadonlySet<number>;
 }) {
   const { craft, materials } = entry;
-  const isCollapsed = collapsedCraftIds.has(craft.id);
-
-  const total = materials.reduce((sum, { item, amount }) => {
-    const unit = getChosenMaterialUnitCost(
-      item,
-      subcraftMap,
-      priceMap,
-      overrideMap,
-      modes,
-    );
-    return sum + unit * amount;
-  }, 0);
-
-  const hasPrices = priceMap.size > 0 || overrideMap.size > 0;
-  const hasCraftable = materials.some(
-    ({ item }) => !!subcraftMap[item.id]?.length,
+  const isCollapsed = context.collapsedCraftIds.has(craft.id);
+  const total = materials.reduce(
+    (sum, { item, amount }) =>
+      sum +
+      getChosenMaterialUnitCost(
+        item,
+        context.subcraftMap,
+        context.priceMap,
+        context.overrideMap,
+        context.modes,
+      ) *
+        amount,
+    0,
   );
+  const hasPrices = context.priceMap.size > 0 || context.overrideMap.size > 0;
 
   return (
-    <RecipeCardShell depth={depth}>
-      <RecipeHeader
-        depth={depth}
-        title={craft.name}
-        proficiency={craft.proficiency}
-        laborLabel={
-          craft.labor > 0
-            ? `${getDiscountedLabor(craft.labor, craft.proficiency, proficiencyMap)} labor`
-            : null
-        }
-        materialsLabel={hasPrices ? formatGold(total) : null}
-        collapseToggle={
-          <button
-            type="button"
-            onClick={() => toggleCollapsed(craft.id)}
-            className="text-muted-foreground hover:text-foreground shrink-0 text-xs"
-            aria-label={isCollapsed ? "Expand craft" : "Collapse craft"}
+    <div className="bg-card overflow-hidden rounded-lg border">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2">
+        <button
+          type="button"
+          onClick={() => context.toggleCollapsed(craft.id)}
+          className="text-muted-foreground hover:text-foreground -ml-1 flex size-5 items-center justify-center rounded"
+          aria-label={isCollapsed ? "Expand craft" : "Collapse craft"}
+          aria-expanded={!isCollapsed}
+        >
+          <ChevronRight
+            className={cn(
+              "size-3.5 transition-transform duration-100",
+              !isCollapsed && "rotate-90",
+            )}
+          />
+        </button>
+        <p className="min-w-0 truncate text-[13px] font-semibold">
+          {craft.name}
+        </p>
+        <CraftMeta craft={craft} proficiencyMap={context.proficiencyMap} />
+        <div className="ml-auto flex items-center gap-3 text-[12.5px] tabular-nums">
+          {hasPrices ? (
+            <span>
+              <span className="text-muted-foreground mr-1.5 text-[11.5px]">
+                Materials
+              </span>
+              <span className="font-medium">{formatGold(total)}</span>
+            </span>
+          ) : null}
+          <Link
+            to="/craft/$itemId"
+            params={{ itemId }}
+            className="text-muted-foreground hover:text-foreground text-[11.5px]"
           >
-            {isCollapsed ? "▶" : "▼"}
-          </button>
-        }
-        action={
-          depth === 0 ? (
-            <Link
-              to="/craft/$itemId"
-              params={{ itemId }}
-              className="text-muted-foreground text-xs hover:underline"
+            Full craft →
+          </Link>
+        </div>
+      </div>
+
+      {!isCollapsed ? (
+        <div className="overflow-x-auto">
+          <div className="min-w-[680px] px-1.5 py-1">
+            <div className="text-muted-foreground flex h-7 items-center gap-2 px-1.5 text-[11px] font-medium">
+              <span className="flex-1">Material</span>
+              <span className={cn(BREAKDOWN_COLUMNS.mode, "text-right")}>
+                Source
+              </span>
+              <span
+                className={cn(BREAKDOWN_COLUMNS.labor, "text-right")}
+                title="Labor to craft this material"
+              >
+                Labor
+              </span>
+              <span className={cn(BREAKDOWN_COLUMNS.unit, "text-right")}>
+                Unit
+              </span>
+              <span className={cn(BREAKDOWN_COLUMNS.total, "text-right")}>
+                Total
+              </span>
+              <span
+                className={cn(BREAKDOWN_COLUMNS.diff, "text-right")}
+                title="Green: crafting saves gold over buying. Red: crafting costs more."
+              >
+                Craft vs buy
+              </span>
+            </div>
+            <ul role="tree" aria-label={`Materials for ${craft.name}`}>
+              <BreakdownRows
+                entry={entry}
+                depth={0}
+                ancestorItemIds={ancestorItemIds}
+                {...context}
+              />
+            </ul>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function CraftMeta({
+  craft,
+  proficiencyMap,
+}: {
+  craft: CraftEntry["craft"];
+  proficiencyMap: ProficiencyMap;
+}) {
+  const labor =
+    craft.labor > 0
+      ? getDiscountedLabor(craft.labor, craft.proficiency, proficiencyMap)
+      : 0;
+  if (!craft.proficiency && labor <= 0) return null;
+  return (
+    <span className="text-muted-foreground shrink-0 text-[11.5px]">
+      {[craft.proficiency, labor > 0 ? `${formatCount(labor)} labor` : null]
+        .filter(Boolean)
+        .join(" · ")}
+    </span>
+  );
+}
+
+function BreakdownRows({
+  entry,
+  depth,
+  ancestorItemIds,
+  ...context
+}: BreakdownContext & {
+  entry: CraftEntry;
+  depth: number;
+  ancestorItemIds: ReadonlySet<number>;
+}) {
+  const {
+    priceMap,
+    overrideMap,
+    proficiencyMap,
+    subcraftMap,
+    modes,
+    setModes,
+    onSavePriceOverride,
+    collapsedCraftIds,
+    toggleCollapsed,
+  } = context;
+
+  return (
+    <>
+      {entry.materials.map(({ item, amount }) => {
+        const isCoin = item.id === COIN_ITEM_ID;
+        const isCraftable = !!subcraftMap[item.id]?.length;
+        const forceBuy = isForcedAuctionHouseMaterial(item);
+        const canCraft = isCraftable && !forceBuy;
+        const mode = modes[item.id] ?? "buy";
+        const crafting = mode === "craft" && canCraft;
+        const isCustom = overrideMap.get(item.id) != null;
+        const buyUnit = getItemPrice(item.id, priceMap, overrideMap);
+        const craftUnit = canCraft
+          ? deepCraftCost(item.id, subcraftMap, priceMap, overrideMap, modes)
+          : 0;
+        const unit = crafting ? craftUnit : buyUnit;
+        const hasPrice = isCustom || !!priceMap.get(item.id) || isCoin;
+        const showValue = hasPrice || crafting;
+        // A Gold fee too small to show (under 0.01g) is still counted in the
+        // totals; listing it as "0g" on every level only adds noise.
+        if (isCoin && unit * amount < 0.005) return null;
+        const totalDiff =
+          canCraft && hasPrice ? (buyUnit - craftUnit) * amount : null;
+        const subEntries = subcraftMap[item.id];
+        const subEntry =
+          canCraft && subEntries?.length
+            ? pickCheapestCraft(subEntries, item.id, (candidate, productId) =>
+                getCraftEntryUnitCost(
+                  candidate,
+                  productId,
+                  subcraftMap,
+                  priceMap,
+                  overrideMap,
+                  modes,
+                ),
+              )
+            : null;
+        const subLabor =
+          crafting && subEntry
+            ? getChosenMaterialLabor(
+                item,
+                subcraftMap,
+                priceMap,
+                overrideMap,
+                proficiencyMap,
+                modes,
+              )
+            : 0;
+        const expandable =
+          crafting &&
+          subEntry != null &&
+          shouldExpandBreakdownMaterial(item.id, ancestorItemIds);
+        const loops =
+          crafting &&
+          subEntry != null &&
+          !shouldExpandBreakdownMaterial(item.id, ancestorItemIds);
+        const expanded =
+          expandable && !collapsedCraftIds.has(subEntry.craft.id);
+
+        return (
+          <Fragment key={item.id}>
+            <li
+              role="treeitem"
+              aria-level={depth + 1}
+              aria-expanded={expandable ? expanded : undefined}
+              className={cn(
+                "hover:bg-accent/50 flex h-8 items-center gap-2 rounded-md px-1.5 text-[12.5px] transition-colors duration-75",
+                isCoin && "text-muted-foreground",
+              )}
             >
-              Full craft →
-            </Link>
-          ) : null
-        }
-      />
-
-      {!isCollapsed && (
-        <>
-          <ul className="flex flex-col gap-1">
-            {materials.map(({ item, amount }) => {
-              const isCraftable = !!subcraftMap[item.id]?.length;
-              const mode = modes[item.id] ?? "buy";
-              const customPrice = overrideMap.get(item.id);
-              const price = priceMap.get(item.id);
-              const isCustom = customPrice != null;
-              const buyUnit = getItemPrice(item.id, priceMap, overrideMap);
-              const forceBuy = isForcedAuctionHouseMaterial(item);
-              const craftUnit =
-                isCraftable && !forceBuy
-                  ? deepCraftCost(
-                      item.id,
-                      subcraftMap,
-                      priceMap,
-                      overrideMap,
-                      modes,
-                    )
-                  : 0;
-              const unit =
-                mode === "craft" && isCraftable && !forceBuy
-                  ? craftUnit
-                  : buyUnit;
-              const lineTotal = unit * amount;
-              const hasPrice = isCustom || !!price;
-              const totalDiff =
-                isCraftable && !forceBuy && hasPrice
-                  ? (buyUnit - craftUnit) * amount
-                  : null;
-              const subEntries = subcraftMap[item.id];
-              const subEntry =
-                isCraftable && subEntries?.length
-                  ? pickCheapestCraft(
-                      subEntries,
-                      item.id,
-                      (candidate, productItemId) =>
-                        getCraftEntryUnitCost(
-                          candidate,
-                          productItemId,
-                          subcraftMap,
-                          priceMap,
-                          overrideMap,
-                          modes,
-                        ),
-                    )
-                  : null;
-              const subLabor = subEntry
-                ? getChosenMaterialLabor(
-                    item,
-                    subcraftMap,
-                    priceMap,
-                    overrideMap,
-                    proficiencyMap,
-                    modes,
-                  )
-                : 0;
-
-              return (
-                <Fragment key={item.id}>
-                  <RecipeItemRow
-                    icon={<ItemIcon icon={item.icon} name={item.name} />}
-                    name={item.name}
-                    amount={amount}
-                    controls={
-                      isCraftable ? (
-                        <CraftModeToggle
-                          mode={mode}
-                          onBuy={() => setModes(item.id, "buy")}
-                          onCraft={() => setModes(item.id, "craft")}
-                        />
-                      ) : null
-                    }
-                    value={
-                      hasPrice || mode === "craft" ? (
-                        <span className="text-muted-foreground flex shrink-0 items-center gap-2 tabular-nums">
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            defaultValue={unit > 0 ? unit.toFixed(2) : ""}
-                            onBlur={(event) => {
-                              const parsed = Number.parseFloat(
-                                event.currentTarget.value,
-                              );
-                              if (
-                                Number.isFinite(parsed) &&
-                                parsed > 0 &&
-                                parsed !== buyUnit
-                              ) {
-                                onSavePriceOverride(item.id, parsed);
-                              }
-                            }}
-                            onKeyDown={(event) => {
-                              if (event.key === "Enter") {
-                                event.currentTarget.blur();
-                              }
-                            }}
-                            className="bg-background w-24 rounded-md border px-2 py-1 text-right text-xs tabular-nums"
-                          />
-                          {isCustom && mode === "buy" ? (
-                            <span className="text-primary mr-1 text-xs">
-                              (custom)
-                            </span>
-                          ) : null}
-                          {mode === "craft" &&
-                          isCraftable &&
-                          !forceBuy &&
-                          subLabor > 0 ? (
-                            <span className="mr-1 text-xs text-amber-500">
-                              {subLabor.toLocaleString(undefined, {
-                                maximumFractionDigits: 0,
-                              })}
-                              L +
-                            </span>
-                          ) : null}
-                          <span className="text-foreground/70">
-                            {formatGold(unit)}
-                          </span>
-                          {amount > 1 ? (
-                            <span className="text-foreground ml-1.5 font-medium">
-                              = {formatGold(lineTotal)}
-                            </span>
-                          ) : null}
-                        </span>
-                      ) : null
-                    }
-                    diff={
-                      totalDiff !== null ? (
-                        <span
-                          className={`shrink-0 rounded px-1.5 py-0.5 text-xs font-medium tabular-nums ${
-                            totalDiff > 0
-                              ? "bg-green-500/10 text-green-600 dark:text-green-400"
-                              : totalDiff < 0
-                                ? "bg-red-500/10 text-red-500"
-                                : "text-muted-foreground"
-                          }`}
-                        >
-                          {totalDiff > 0
-                            ? `↓ ${formatGold(totalDiff)}`
-                            : totalDiff < 0
-                              ? `↑ ${formatGold(Math.abs(totalDiff))}`
-                              : "="}
-                        </span>
-                      ) : null
-                    }
+              <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                <TreeIndent depth={depth} />
+                <span className="flex size-4 shrink-0 items-center justify-center">
+                  {expandable ? (
+                    <button
+                      type="button"
+                      onClick={() => toggleCollapsed(subEntry.craft.id)}
+                      className="text-muted-foreground hover:text-foreground flex size-4 items-center justify-center rounded"
+                      aria-label={
+                        expanded
+                          ? `Collapse ${item.name} recipe`
+                          : `Expand ${item.name} recipe`
+                      }
+                    >
+                      <ChevronRight
+                        className={cn(
+                          "size-3.5 transition-transform duration-100",
+                          expanded && "rotate-90",
+                        )}
+                      />
+                    </button>
+                  ) : null}
+                </span>
+                <span className="[&>*]:size-4">
+                  <ItemIcon icon={item.icon} name={item.name} size="sm" />
+                </span>
+                <span className="min-w-0 truncate">
+                  {isCoin ? "Gold fee" : item.name}
+                  {!isCoin && amount > 1 ? (
+                    <span className="text-muted-foreground ml-1 text-[11.5px] tabular-nums">
+                      ×{formatCount(amount)}
+                    </span>
+                  ) : null}
+                </span>
+                {crafting && subEntry ? (
+                  <CraftMeta
+                    craft={subEntry.craft}
+                    proficiencyMap={proficiencyMap}
                   />
+                ) : null}
+              </span>
 
-                  {mode === "craft" &&
-                    isCraftable &&
-                    !isForcedAuctionHouseMaterial(item) &&
-                    subEntry &&
-                    (shouldExpandBreakdownMaterial(item.id, ancestorItemIds) ? (
-                      <li className="border-muted-foreground/20 my-0.5 ml-3 border-l-2 pl-3">
-                        <SimulatorCraftBreakdown
-                          entry={subEntry}
-                          itemId={itemId}
-                          priceMap={priceMap}
-                          overrideMap={overrideMap}
-                          proficiencyMap={proficiencyMap}
-                          subcraftMap={subcraftMap}
-                          modes={modes}
-                          setModes={setModes}
-                          onSavePriceOverride={onSavePriceOverride}
-                          collapsedCraftIds={collapsedCraftIds}
-                          toggleCollapsed={toggleCollapsed}
-                          ancestorItemIds={
-                            new Set([...ancestorItemIds, item.id])
-                          }
-                          depth={depth + 1}
-                        />
-                      </li>
-                    ) : (
-                      <li className="text-muted-foreground my-0.5 ml-3 pl-3 text-xs">
-                        Recipe loops back to {item.name}, which is already
-                        crafted above.
-                      </li>
-                    ))}
-                </Fragment>
-              );
-            })}
-          </ul>
+              <span className={cn(BREAKDOWN_COLUMNS.mode, "flex justify-end")}>
+                {canCraft ? (
+                  <CraftModeToggle
+                    mode={mode}
+                    itemName={item.name}
+                    onBuy={() => setModes(item.id, "buy")}
+                    onCraft={() => setModes(item.id, "craft")}
+                  />
+                ) : null}
+              </span>
+              <span
+                className={cn(
+                  BREAKDOWN_COLUMNS.labor,
+                  "text-right text-[11.5px] text-amber-600 tabular-nums dark:text-amber-400",
+                )}
+              >
+                {subLabor > 0 ? `${formatCount(subLabor)}L` : null}
+              </span>
+              <span className={cn(BREAKDOWN_COLUMNS.unit, "flex justify-end")}>
+                {isCoin ? null : showValue ? (
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    aria-label={`${item.name} unit price`}
+                    title={
+                      isCustom ? "Your Price Override" : "Market Data price"
+                    }
+                    key={`${item.id}-${unit.toFixed(2)}`}
+                    defaultValue={unit > 0 ? unit.toFixed(2) : ""}
+                    onBlur={(event) => {
+                      const parsed = Number.parseFloat(
+                        event.currentTarget.value,
+                      );
+                      if (
+                        Number.isFinite(parsed) &&
+                        parsed > 0 &&
+                        parsed !== buyUnit
+                      ) {
+                        onSavePriceOverride(item.id, parsed);
+                      }
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") event.currentTarget.blur();
+                    }}
+                    className={cn(
+                      "hover:border-input focus:border-ring focus:bg-background h-6 w-full rounded-[5px] border border-transparent bg-transparent px-1.5 text-right text-[12px] tabular-nums outline-none",
+                      isCustom && !crafting && "text-primary",
+                    )}
+                  />
+                ) : (
+                  <span className="text-muted-foreground text-[11.5px]">
+                    No price
+                  </span>
+                )}
+              </span>
+              <span
+                className={cn(
+                  BREAKDOWN_COLUMNS.total,
+                  "text-right font-medium tabular-nums",
+                )}
+              >
+                {showValue ? formatGold(unit * amount) : null}
+              </span>
+              <span
+                className={cn(
+                  BREAKDOWN_COLUMNS.diff,
+                  "text-right text-[11.5px] font-medium tabular-nums",
+                  totalDiff != null && totalDiff > 0
+                    ? "text-green-600 dark:text-green-400"
+                    : totalDiff != null && totalDiff < 0
+                      ? "text-red-500"
+                      : "text-muted-foreground",
+                )}
+              >
+                {totalDiff == null
+                  ? null
+                  : totalDiff > 0
+                    ? `↓ ${formatGold(totalDiff)}`
+                    : totalDiff < 0
+                      ? `↑ ${formatGold(Math.abs(totalDiff))}`
+                      : "="}
+              </span>
+            </li>
 
-          {depth === 0 && hasCraftable ? <RecipeLegend /> : null}
-        </>
-      )}
-    </RecipeCardShell>
+            {expanded ? (
+              <BreakdownRows
+                entry={subEntry}
+                depth={depth + 1}
+                ancestorItemIds={new Set([...ancestorItemIds, item.id])}
+                {...context}
+              />
+            ) : null}
+            {loops ? (
+              <li className="text-muted-foreground flex h-7 items-center gap-1.5 px-1.5 text-[11.5px]">
+                <TreeIndent depth={depth + 1} />
+                Recipe loops back to {item.name}, which is already crafted
+                above.
+              </li>
+            ) : null}
+          </Fragment>
+        );
+      })}
+    </>
+  );
+}
+
+/** Vertical guide lines, one per tree level, like an outline view. */
+function TreeIndent({ depth }: { depth: number }) {
+  if (depth <= 0) return null;
+  return (
+    <span className="flex h-8 shrink-0 self-stretch" aria-hidden="true">
+      {Array.from({ length: depth }, (_, index) => (
+        <span key={index} className="border-border ml-2 w-3 border-l" />
+      ))}
+    </span>
   );
 }
 
