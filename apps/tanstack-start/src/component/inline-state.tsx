@@ -11,12 +11,14 @@ type InlineStateKind =
   | "error";
 
 const kindClasses: Record<InlineStateKind, string> = {
-  loading: "bg-muted/50 text-muted-foreground",
-  empty: "bg-muted/50 text-muted-foreground",
-  unavailable: "bg-muted/50 text-muted-foreground",
-  incomplete: "bg-amber-500/10 text-amber-700 dark:text-amber-300",
-  warning: "bg-amber-500/10 text-amber-700 dark:text-amber-300",
-  error: "bg-destructive/10 text-destructive",
+  loading: "text-muted-foreground",
+  empty: "text-muted-foreground border-dashed",
+  unavailable: "text-muted-foreground border-dashed",
+  incomplete:
+    "border-amber-500/25 bg-amber-500/8 text-amber-700 dark:text-amber-300",
+  warning:
+    "border-amber-500/25 bg-amber-500/8 text-amber-700 dark:text-amber-300",
+  error: "border-destructive/25 bg-destructive/8 text-destructive",
 };
 
 export function InlineState({
@@ -40,7 +42,7 @@ export function InlineState({
       role={isError ? "alert" : announces ? "status" : undefined}
       aria-live={announces && !isError ? "polite" : undefined}
       className={cn(
-        "flex flex-col gap-2 rounded-md px-3 py-2 text-sm sm:flex-row sm:items-center sm:justify-between",
+        "flex flex-col gap-2 rounded-md border px-3 py-2 text-[12.5px] sm:flex-row sm:items-center sm:justify-between",
         kindClasses[kind],
         className,
       )}

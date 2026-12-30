@@ -21,6 +21,9 @@ export const buttonVariants = cva(
         ghost:
           "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
+        /** The selected option in a group of toggle buttons. */
+        active:
+          "bg-primary/12 text-foreground border-primary/45 hover:bg-primary/18 dark:bg-primary/18 border shadow-xs",
       },
       size: {
         default: "h-8 px-3 py-1.5 has-[>svg]:px-2.5",

@@ -59,7 +59,7 @@ export function StatusPage({
 
   return (
     <PageShell layout="narrow">
-      <p className="text-primary text-xs font-semibold tracking-[0.24em] uppercase">
+      <p className="text-primary text-[11.5px] font-medium tracking-[0.24em]">
         {content.eyebrow}
       </p>
       <PageHeading title={content.title} subtitle={content.description} />

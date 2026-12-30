@@ -299,7 +299,7 @@ function ListCard({
   return (
     <div
       className={cn(
-        "flex flex-col gap-4 rounded-xl border p-5 transition-all",
+        "flex flex-col gap-4 rounded-lg border p-4 transition-all",
         selected &&
           "border-primary bg-primary/5 ring-primary/20 shadow-sm ring-1",
         dimmed && "opacity-45 hover:opacity-80",
@@ -314,7 +314,7 @@ function ListCard({
                 name={list.primarySourceItem.name ?? list.name}
               />
             ) : null}
-            <h3 className="truncate text-lg font-semibold">{list.name}</h3>
+            <h3 className="truncate text-[13px] font-semibold">{list.name}</h3>
           </div>
           <p className="text-muted-foreground mt-1 text-sm">
             {list.sourceKind === "empty"

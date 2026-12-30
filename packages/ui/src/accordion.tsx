@@ -19,7 +19,7 @@ export function AccordionItem({
     <AccordionPrimitive.Item
       data-slot="accordion-item"
       className={cn(
-        "bg-card overflow-hidden rounded-xl border last:border-b",
+        "bg-card overflow-hidden rounded-lg border last:border-b",
         className,
       )}
       {...props}
@@ -37,13 +37,13 @@ export function AccordionTrigger({
       <AccordionPrimitive.Trigger
         data-slot="accordion-trigger"
         className={cn(
-          "focus-visible:border-ring focus-visible:ring-ring/50 hover:bg-muted/35 flex flex-1 items-center justify-between gap-4 px-4 py-4 text-left text-sm font-medium transition-all outline-none focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50 [&[data-state=open]>svg]:rotate-180",
+          "focus-visible:border-ring focus-visible:ring-ring/50 hover:bg-accent/60 flex flex-1 items-center justify-between gap-3 px-3.5 py-2.5 text-left text-[13px] font-medium transition-all outline-none focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50 [&[data-state=open]>svg]:rotate-180",
           className,
         )}
         {...props}
       >
         {children}
-        <ChevronDownIcon className="text-muted-foreground size-4 shrink-0 transition-transform duration-200" />
+        <ChevronDownIcon className="text-muted-foreground size-3.5 shrink-0 transition-transform duration-150" />
       </AccordionPrimitive.Trigger>
     </AccordionPrimitive.Header>
   );

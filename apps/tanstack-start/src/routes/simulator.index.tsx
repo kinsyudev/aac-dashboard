@@ -556,9 +556,9 @@ function SimulatorDashboardCard({
     <Link
       to="/simulator/$itemId"
       params={{ itemId: target.itemId }}
-      className="hover:bg-muted/30 rounded-lg border p-4 transition-colors"
+      className="hover:bg-accent/50 bg-card rounded-lg border p-3.5 transition-colors duration-100"
     >
-      <div className="mb-4 flex items-center gap-3">
+      <div className="mb-3 flex items-center gap-2.5">
         {data?.item.icon ? (
           <ItemIcon icon={data.item.icon} name={data.item.name} size="md" />
         ) : null}
@@ -569,7 +569,7 @@ function SimulatorDashboardCard({
       </div>
 
       {card ? (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-x-4 gap-y-3 border-t pt-3 sm:grid-cols-2 [&>*]:border-0 [&>*]:bg-transparent [&>*]:p-0">
           <StatCard
             label="Initial Seed"
             value={gold(card.result.initialSeedCost)}

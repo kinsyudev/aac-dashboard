@@ -981,14 +981,14 @@ function RegradePage() {
 
       <div
         id="regrade-detail"
-        className="grid gap-6 lg:grid-cols-[360px_minmax(0,1fr)]"
+        className="grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)]"
       >
         <aside className="space-y-3">
           <div className="flex gap-2">
             <Button
               type="button"
               className="flex-1"
-              variant={selectedFamily === "magnificent" ? "default" : "outline"}
+              variant={selectedFamily === "magnificent" ? "active" : "outline"}
               onClick={() => updateRegradeSearch({ family: "magnificent" })}
             >
               Magnificent
@@ -996,7 +996,7 @@ function RegradePage() {
             <Button
               type="button"
               className="flex-1"
-              variant={selectedFamily === "obsidian-t1" ? "default" : "outline"}
+              variant={selectedFamily === "obsidian-t1" ? "active" : "outline"}
               onClick={() => updateRegradeSearch({ family: "obsidian-t1" })}
             >
               Obsidian T1
@@ -1080,7 +1080,7 @@ function RegradePage() {
                   size="lg"
                 />
                 <div>
-                  <h2 className="text-xl font-semibold">
+                  <h2 className="text-[14px] font-semibold tracking-tight">
                     {selectedDisplayName}
                   </h2>
                   <p className="text-muted-foreground text-sm">
@@ -1095,7 +1095,7 @@ function RegradePage() {
                   <Button
                     type="button"
                     variant={
-                      ayanadTargetMode === "specific" ? "default" : "outline"
+                      ayanadTargetMode === "specific" ? "active" : "outline"
                     }
                     onClick={() =>
                       updateRegradeSearch({ ayanadTargetMode: "specific" })
@@ -1105,7 +1105,7 @@ function RegradePage() {
                   </Button>
                   <Button
                     type="button"
-                    variant={ayanadTargetMode === "any" ? "default" : "outline"}
+                    variant={ayanadTargetMode === "any" ? "active" : "outline"}
                     onClick={() =>
                       updateRegradeSearch({ ayanadTargetMode: "any" })
                     }
@@ -1164,7 +1164,7 @@ function RegradePage() {
                   {selectedItem.family === "magnificent" &&
                   selectedMagnificentType ? (
                     <div className="mt-6 rounded-md border p-3 text-sm">
-                      <div className="text-muted-foreground flex items-center gap-1.5 text-xs uppercase">
+                      <div className="text-muted-foreground flex items-center gap-1.5 text-[11.5px]">
                         <span>Resolved chain</span>
                         <InfoTooltip text="The abstract Magnificent gear type is resolved to the sealed upgrade chain used for costing. Intermediate revealed variants are selected from the craft recipes that produce the next sealed tier." />
                       </div>
@@ -1210,8 +1210,8 @@ function RegradePage() {
                     aria-label="Regrade Expected Value comparison"
                     tabIndex={0}
                   >
-                    <table className="w-full text-sm">
-                      <thead className="bg-muted/50">
+                    <table className="w-full text-[12.5px] tabular-nums">
+                      <thead className="bg-muted/40 text-muted-foreground text-[11.5px]">
                         <tr className="text-left">
                           <TableHeader
                             label="Target"
@@ -1319,7 +1319,7 @@ function RegradePage() {
                         aria-label="Regrade action path"
                         tabIndex={0}
                       >
-                        <table className="w-full text-sm">
+                        <table className="w-full text-[12.5px] tabular-nums">
                           <thead className="text-muted-foreground text-left">
                             <tr>
                               <OutcomeTableHeader
@@ -1653,11 +1653,11 @@ function SummaryCard({
 }) {
   return (
     <div className="rounded-md border p-4">
-      <div className="text-muted-foreground flex items-center gap-1.5 text-xs uppercase">
+      <div className="text-muted-foreground flex items-center gap-1.5 text-[11.5px]">
         <span>{label}</span>
         {helpText ? <InfoTooltip text={helpText} /> : null}
       </div>
-      <div className="mt-1 text-lg font-semibold">{value}</div>
+      <div className="mt-0.5 text-[15px] font-medium tabular-nums">{value}</div>
       {detail ? (
         <div className="text-muted-foreground mt-1 text-sm">{detail}</div>
       ) : null}
@@ -1687,7 +1687,7 @@ function ProjectionBreakdown({
 
   return (
     <div className="rounded-md border px-3 py-2">
-      <div className="text-muted-foreground text-xs uppercase">{title}</div>
+      <div className="text-muted-foreground text-[11.5px]">{title}</div>
       <div className="mt-2 space-y-1 text-sm">
         {visibleEntries.length ? (
           visibleEntries.map((entry) => (
@@ -1768,7 +1768,7 @@ function UpgradeCostBreakdown({
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <div>
-          <div className="text-muted-foreground text-xs uppercase">
+          <div className="text-muted-foreground text-[11.5px]">
             Craft stages
           </div>
           <div className="mt-2 divide-y rounded-md border">
@@ -1801,7 +1801,7 @@ function UpgradeCostBreakdown({
         </div>
 
         <div>
-          <div className="text-muted-foreground text-xs uppercase">
+          <div className="text-muted-foreground text-[11.5px]">
             Reroll stages
           </div>
           <div className="mt-2 divide-y rounded-md border">
@@ -1860,7 +1860,7 @@ function UpgradeCostBreakdown({
 
 function TableHeader({ label, helpText }: { label: string; helpText: string }) {
   return (
-    <th className="px-3 py-2">
+    <th className="px-3 py-1.5 font-medium">
       <span className="flex items-center gap-1.5">
         {label}
         <InfoTooltip text={helpText} side="bottom" />
@@ -1964,7 +1964,7 @@ function SaleValueInputs({
             key={grade}
             type="button"
             size="sm"
-            variant={selectedGradeSet.has(grade) ? "default" : "outline"}
+            variant={selectedGradeSet.has(grade) ? "active" : "outline"}
             onClick={() => toggleSelectedGrade(grade)}
           >
             {regradeData.grades[grade]?.name ?? `Grade ${grade}`}
@@ -2195,7 +2195,7 @@ function RegradeConsumablesBreakdown({
 
       <div className="space-y-3">
         <div>
-          <div className="text-muted-foreground mb-1 text-xs uppercase">
+          <div className="text-muted-foreground mb-1 text-[11.5px]">
             Scrolls
           </div>
           <ul className="flex flex-col gap-1">
@@ -2220,9 +2220,7 @@ function RegradeConsumablesBreakdown({
         </div>
 
         <div>
-          <div className="text-muted-foreground mb-1 text-xs uppercase">
-            Charms
-          </div>
+          <div className="text-muted-foreground mb-1 text-[11.5px]">Charms</div>
           {availableCharms.length ? (
             <ul className="flex flex-col gap-1">
               {availableCharms.map((charm) => (
@@ -2826,7 +2824,9 @@ function RegradeCostOverview({
       aria-label="Regrade cost overview"
     >
       <div>
-        <h2 className="text-lg font-semibold">Cost overview</h2>
+        <h2 className="text-[14px] font-semibold tracking-tight">
+          Cost overview
+        </h2>
         <p className="text-muted-foreground text-sm">
           Expected cost from a Grand Magnificent piece to at least the selected
           grade, then through sealed Ayanad. The initial base piece is shown
@@ -2839,7 +2839,7 @@ function RegradeCostOverview({
             key={option}
             type="button"
             size="sm"
-            variant={group === option ? "default" : "outline"}
+            variant={group === option ? "active" : "outline"}
             onClick={() => setGroup(option)}
           >
             {option}
@@ -2853,7 +2853,7 @@ function RegradeCostOverview({
             key={grade}
             type="button"
             size="sm"
-            variant={grades.includes(grade) ? "default" : "outline"}
+            variant={grades.includes(grade) ? "active" : "outline"}
             onClick={() =>
               setGrades((current) =>
                 current.includes(grade)
@@ -2884,16 +2884,22 @@ function RegradeCostOverview({
         <p className="text-muted-foreground text-sm">Loading costs…</p>
       ) : (
         <div className="overflow-x-auto rounded-md border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50">
+          <table className="w-full text-[12.5px] tabular-nums">
+            <thead className="bg-muted/40 text-muted-foreground text-[11.5px]">
               <tr className="text-left">
-                <th className="px-3 py-2">Piece</th>
-                <th className="px-3 py-2">Grade</th>
-                <th className="px-3 py-2 text-right">Base piece</th>
-                <th className="px-3 py-2 text-right">Regrading</th>
-                <th className="px-3 py-2 text-right">Upgrade chain</th>
-                <th className="px-3 py-2 text-right">Total</th>
-                <th className="px-3 py-2 text-right">Labor</th>
+                <th className="px-3 py-1.5 font-medium">Piece</th>
+                <th className="px-3 py-1.5 font-medium">Grade</th>
+                <th className="px-3 py-1.5 text-right font-medium">
+                  Base piece
+                </th>
+                <th className="px-3 py-1.5 text-right font-medium">
+                  Regrading
+                </th>
+                <th className="px-3 py-1.5 text-right font-medium">
+                  Upgrade chain
+                </th>
+                <th className="px-3 py-1.5 text-right font-medium">Total</th>
+                <th className="px-3 py-1.5 text-right font-medium">Labor</th>
               </tr>
             </thead>
             <tbody>

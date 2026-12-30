@@ -33,7 +33,9 @@ export function RecipeHeader({
     <div className="mb-2.5 flex min-w-0 flex-wrap items-center justify-between gap-2">
       <div className="flex min-w-0 items-center gap-2">
         {collapseToggle}
-        <p className={`truncate font-semibold ${depth > 0 ? "text-sm" : ""}`}>
+        <p
+          className={`truncate font-semibold ${depth > 0 ? "text-[12.5px]" : "text-[13px]"}`}
+        >
           {title}
         </p>
         {proficiency ? <ProficiencyBadge proficiency={proficiency} /> : null}
@@ -75,7 +77,7 @@ export function CraftModeToggle({
     <span
       role="group"
       aria-label={`Acquisition Mode for ${itemName}`}
-      className="inline-flex overflow-hidden rounded-full border text-xs"
+      className="bg-muted inline-flex rounded-md border p-px text-[11.5px]"
     >
       <button
         type="button"
@@ -85,9 +87,9 @@ export function CraftModeToggle({
           event.preventDefault();
           onBuy();
         }}
-        className={`px-2.5 py-0.5 transition-colors ${
+        className={`rounded-[4px] px-2 py-px font-medium transition-colors duration-100 ${
           mode === "buy"
-            ? "bg-primary text-primary-foreground"
+            ? "bg-background text-foreground shadow-xs"
             : "text-muted-foreground hover:text-foreground"
         }`}
       >
@@ -101,9 +103,9 @@ export function CraftModeToggle({
           event.preventDefault();
           onCraft();
         }}
-        className={`px-2.5 py-0.5 transition-colors ${
+        className={`rounded-[4px] px-2 py-px font-medium transition-colors duration-100 ${
           mode === "craft"
-            ? "bg-primary text-primary-foreground"
+            ? "bg-background text-foreground shadow-xs"
             : "text-muted-foreground hover:text-foreground"
         }`}
       >

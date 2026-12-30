@@ -33,21 +33,21 @@ export function Metric({
   className?: string;
 }) {
   return (
-    <div className={cn("bg-muted/40 rounded-md border p-3", className)}>
-      <div className="text-muted-foreground flex items-center gap-1 text-xs">
+    <div className={cn("bg-card rounded-lg border px-3 py-2.5", className)}>
+      <div className="text-muted-foreground flex items-center gap-1 text-[11.5px]">
         <span>{label}</span>
         {help}
       </div>
       <p
         className={cn(
-          "mt-1 font-medium tabular-nums",
+          "mt-0.5 text-[15px] font-medium tracking-tight tabular-nums",
           tone ? toneClasses[tone] : undefined,
         )}
       >
         {value}
       </p>
       {detail ? (
-        <p className="text-muted-foreground mt-1 text-xs">{detail}</p>
+        <p className="text-muted-foreground mt-0.5 text-[11.5px]">{detail}</p>
       ) : null}
     </div>
   );
@@ -63,7 +63,7 @@ export function MetricGrid({
   return (
     <div
       className={cn(
-        "grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-3",
+        "grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-2",
         className,
       )}
     >

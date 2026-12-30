@@ -713,7 +713,7 @@ function ShoppingListDetailPage() {
 
   return (
     <PageShell layout="wide">
-      <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-5">
         <PageHeading
           title={data.list.name}
           subtitle={`Owned by ${data.owner.name} · ${data.role === "owner" ? "owner" : data.role}`}
@@ -775,7 +775,7 @@ function ShoppingListDetailPage() {
           }
         />
 
-        <section className="rounded-xl border p-5">
+        <section className="rounded-lg border p-4">
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
               <label className="flex-1">
@@ -899,9 +899,11 @@ function ShoppingListDetailPage() {
           </div>
         </section>
 
-        <section className="rounded-xl border p-5">
+        <section className="rounded-lg border p-4">
           <div className="flex items-start justify-between gap-4">
-            <h2 className="text-lg font-semibold">Progress</h2>
+            <h2 className="text-[14px] font-semibold tracking-tight">
+              Progress
+            </h2>
             <Button
               size="sm"
               variant="outline"
@@ -937,7 +939,7 @@ function ShoppingListDetailPage() {
                     />
                   </div>
                   <div className="text-right">
-                    <p className="text-muted-foreground text-[11px] tracking-wide uppercase">
+                    <p className="text-muted-foreground text-[11px]">
                       Gold input
                     </p>
                     <div className="mt-1 flex items-center justify-end gap-2">
@@ -1007,10 +1009,10 @@ function ShoppingListDetailPage() {
               </p>
             </div>
             <div className="bg-muted/30 rounded-lg px-4 py-3">
-              <p className="text-muted-foreground text-xs tracking-wide uppercase">
+              <p className="text-muted-foreground text-[11.5px]">
                 Buy remaining
               </p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums">
+              <p className="mt-0.5 text-[18px] font-semibold tracking-tight tabular-nums">
                 {outstandingBuyCost.toLocaleString(undefined, {
                   maximumFractionDigits: 0,
                 })}
@@ -1030,8 +1032,10 @@ function ShoppingListDetailPage() {
         </section>
 
         <section className="grid gap-2 lg:grid-cols-[1.3fr_1fr]">
-          <div className="rounded-xl border p-5">
-            <h2 className="text-lg font-semibold">Shopping Items</h2>
+          <div className="rounded-lg border p-4">
+            <h2 className="text-[14px] font-semibold tracking-tight">
+              Shopping Items
+            </h2>
             <div className="mt-4 flex flex-col gap-2">
               {sortedItems.map((itemRow) => {
                 const canShowRecipes =
@@ -1185,10 +1189,12 @@ function ShoppingListDetailPage() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-6">
-            <section className="rounded-xl border p-5">
+          <div className="flex flex-col gap-4">
+            <section className="rounded-lg border p-4">
               <div className="flex items-center justify-between gap-3">
-                <h2 className="text-lg font-semibold">Craft Stock</h2>
+                <h2 className="text-[14px] font-semibold tracking-tight">
+                  Craft Stock
+                </h2>
                 {updateCraftProgress.isPending ? (
                   <span className="text-muted-foreground text-xs font-medium">
                     Saving craft stock...
@@ -1293,8 +1299,10 @@ function ShoppingListDetailPage() {
               </div>
             </section>
 
-            <div className="rounded-xl border p-5">
-              <h2 className="text-lg font-semibold">People</h2>
+            <div className="rounded-lg border p-4">
+              <h2 className="text-[14px] font-semibold tracking-tight">
+                People
+              </h2>
               <div className="mt-4 flex flex-col gap-3">
                 <MemberRow
                   name={data.owner.name}
@@ -1333,8 +1341,10 @@ function ShoppingListDetailPage() {
             </div>
 
             {data.isOwner ? (
-              <div className="rounded-xl border p-5">
-                <h2 className="text-lg font-semibold">Invites</h2>
+              <div className="rounded-lg border p-4">
+                <h2 className="text-[14px] font-semibold tracking-tight">
+                  Invites
+                </h2>
                 <div className="mt-4 flex flex-wrap gap-2">
                   <Button
                     size="sm"

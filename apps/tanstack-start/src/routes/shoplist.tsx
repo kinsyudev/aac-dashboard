@@ -1596,7 +1596,7 @@ function ShoplistLayout({
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       {backLink}
 
       <PageHeading
@@ -1624,7 +1624,7 @@ function ShoplistLayout({
                   </Button>
                   <Button
                     type="button"
-                    variant={listId ? "default" : "outline"}
+                    variant={listId ? "active" : "outline"}
                     disabled={appendDestinations.length === 0}
                     title={
                       appendDestinations.length === 0
@@ -1740,7 +1740,9 @@ function ShoplistLayout({
 
       {recipeSections.map((section) => (
         <div key={section.title} className="flex flex-col gap-2">
-          <h2 className="text-xl font-semibold">{section.title}</h2>
+          <h2 className="text-[14px] font-semibold tracking-tight">
+            {section.title}
+          </h2>
           {section.note ? (
             <p className="text-muted-foreground text-sm">{section.note}</p>
           ) : null}
@@ -1764,7 +1766,9 @@ function ShoplistLayout({
 
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-semibold">Shopping List</h2>
+          <h2 className="text-[14px] font-semibold tracking-tight">
+            Shopping List
+          </h2>
           <div className="flex items-center gap-4">
             {totalLabor > 0 ? (
               <div className="flex flex-wrap items-center gap-1.5">

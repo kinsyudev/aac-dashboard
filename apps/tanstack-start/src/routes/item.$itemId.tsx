@@ -323,7 +323,7 @@ function MarketHistoryTooltip({
     Number(Array.isArray(volumeRawValue) ? volumeRawValue[0] : volumeRawValue);
 
   return (
-    <div className="border-border/60 bg-background/95 min-w-[220px] rounded-xl border p-3 shadow-xl backdrop-blur">
+    <div className="border-border/60 bg-background/95 min-w-[220px] rounded-lg border p-3 shadow-xl backdrop-blur">
       <p className="text-sm font-semibold">{point.fullLabel}</p>
       <p className="text-muted-foreground mb-3 text-xs">Market snapshot</p>
       <div className="space-y-2">
@@ -395,14 +395,14 @@ function CombinedHistoryChart({ data }: { data: HistoryChartPoint[] }) {
         </CardDescription>
         <div className="grid gap-3 pt-2 text-sm sm:grid-cols-2">
           <div className="rounded-lg border px-3 py-2">
-            <p className="text-muted-foreground text-xs uppercase">Price</p>
+            <p className="text-muted-foreground text-[11.5px]">Price</p>
             <p className="font-medium">{formatGold(latestPrice)}</p>
             <p className="text-muted-foreground text-xs">
               High {formatGold(highPrice)} • Low {formatGold(lowPrice)}
             </p>
           </div>
           <div className="rounded-lg border px-3 py-2">
-            <p className="text-muted-foreground text-xs uppercase">Volume</p>
+            <p className="text-muted-foreground text-[11.5px]">Volume</p>
             <p className="font-medium">{formatVolume(latestVolume)}</p>
             <p className="text-muted-foreground text-xs">
               High {formatVolume(highVolume)} • Low {formatVolume(lowVolume)}
@@ -537,7 +537,7 @@ function RecipeCard({
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="truncate text-base font-semibold">
+              <h3 className="truncate text-[13px] font-semibold">
                 {entry.craft.name}
               </h3>
               {entry.craft.labor > 0 && (
@@ -596,7 +596,7 @@ function RecipeCard({
 
           {showOutputs && entry.products.length > 0 && (
             <div className="space-y-2">
-              <p className="text-muted-foreground text-xs font-semibold tracking-widest uppercase">
+              <p className="text-muted-foreground text-[11.5px] font-medium">
                 Produces
               </p>
               <ul className="grid gap-2 sm:grid-cols-2">
@@ -648,7 +648,7 @@ function RecipeCard({
           )}
 
           <div className="space-y-2">
-            <p className="text-muted-foreground text-xs font-semibold tracking-widest uppercase">
+            <p className="text-muted-foreground text-[11.5px] font-medium">
               Materials
             </p>
             <ul className="flex flex-col gap-2">
@@ -802,7 +802,7 @@ function RecipeSection({
 
               return (
                 <AccordionItem key={groupLabel} value={groupLabel}>
-                  <AccordionTrigger className="rounded-xl">
+                  <AccordionTrigger className="rounded-lg">
                     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
                       {group.proficiency ? (
                         <ProficiencyBadge proficiency={group.proficiency} />
@@ -890,7 +890,7 @@ function ItemDetail({ itemId }: { itemId: number }) {
     .filter((point) => point.price != null || point.volume != null);
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-5">
       <PageHeading
         title={data.item.name}
         subtitle={data.item.category}
@@ -898,55 +898,46 @@ function ItemDetail({ itemId }: { itemId: number }) {
           <ItemIcon icon={data.item.icon} name={data.item.name} size="lg" />
         }
         badges={data.item.sellable ? <Badge>Sellable</Badge> : undefined}
-        actions={
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            <ItemStat
-              label="24h Price"
-              value={price24h.value}
-              description={
-                price24h.incomplete ? "No Market Data" : price24h.detail
-              }
-            />
-            <ItemStat
-              label="24h Volume"
-              value={
-                parseMetric(latestSnapshot?.vol24h ?? null) != null
-                  ? formatVolume(
-                      parseMetric(latestSnapshot?.vol24h ?? null) ?? 0,
-                    )
-                  : "Unavailable"
-              }
-            />
-            <ItemStat
-              label="7d Price"
-              value={price7d.value}
-              description={
-                price7d.incomplete ? "No Market Data" : price7d.detail
-              }
-            />
-            <ItemStat
-              label="14d Price"
-              value={price14d.value}
-              description={
-                price14d.incomplete ? "No Market Data" : price14d.detail
-              }
-            />
-            <ItemStat
-              label="Market Depth"
-              value={
-                marketDepth
-                  ? `${formatCompactGold(marketDepth.goldTurnover)} / ${marketDepth.window}`
-                  : "Unavailable"
-              }
-              description={
-                marketDepth
-                  ? `${formatGold(marketDepth.avgPrice)} avg × ${formatCompact(marketDepth.volume)} volume`
-                  : "No price/volume pair available"
-              }
-            />
-          </div>
-        }
       />
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
+        <ItemStat
+          label="24h Price"
+          value={price24h.value}
+          description={price24h.incomplete ? "No Market Data" : price24h.detail}
+        />
+        <ItemStat
+          label="24h Volume"
+          value={
+            parseMetric(latestSnapshot?.vol24h ?? null) != null
+              ? formatVolume(parseMetric(latestSnapshot?.vol24h ?? null) ?? 0)
+              : "Unavailable"
+          }
+        />
+        <ItemStat
+          label="7d Price"
+          value={price7d.value}
+          description={price7d.incomplete ? "No Market Data" : price7d.detail}
+        />
+        <ItemStat
+          label="14d Price"
+          value={price14d.value}
+          description={price14d.incomplete ? "No Market Data" : price14d.detail}
+        />
+        <ItemStat
+          label="Market Depth"
+          value={
+            marketDepth
+              ? `${formatCompactGold(marketDepth.goldTurnover)} / ${marketDepth.window}`
+              : "Unavailable"
+          }
+          description={
+            marketDepth
+              ? `${formatGold(marketDepth.avgPrice)} avg × ${formatCompact(marketDepth.volume)} volume`
+              : "No price/volume pair available"
+          }
+        />
+      </div>
 
       {data.item.description && (
         <ItemDescription text={data.item.description} />

@@ -408,8 +408,8 @@ function CostumePlannerPage() {
         badges={<Badge variant="outline">ArcheAge Classic</Badge>}
       />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_430px]">
-        <div className="flex flex-col gap-6">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_430px]">
+        <div className="flex flex-col gap-4">
           <Card>
             <CardHeader>
               <CardTitle>Strategy setup</CardTitle>
@@ -649,7 +649,7 @@ function CostumePlannerPage() {
           />
         </div>
 
-        <aside className="flex flex-col gap-6">
+        <aside className="flex flex-col gap-4">
           <DecisionDashboard
             activeCost={activeCost}
             activeBaseItemCost={activeBaseItemCost}
@@ -789,7 +789,7 @@ function CostumePlannerPage() {
       </div>
 
       {route && !conflict ? (
-        <section className="mt-6 grid gap-6 xl:grid-cols-2">
+        <section className="mt-6 grid gap-4 xl:grid-cols-2">
           <Card>
             <CardHeader>
               <CardTitle>Strategy checkpoints</CardTitle>

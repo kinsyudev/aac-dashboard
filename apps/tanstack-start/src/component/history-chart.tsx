@@ -36,9 +36,9 @@ export function HistoryChart({
 
   if (validPoints.length === 0) {
     return (
-      <div className="rounded-xl border p-4">
+      <div className="rounded-lg border p-4">
         <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">{title}</h2>
+          <h2 className="text-[14px] font-semibold tracking-tight">{title}</h2>
           <span className="text-muted-foreground text-xs">No history</span>
         </div>
         <div className="bg-muted/30 text-muted-foreground flex h-56 items-center justify-center rounded-lg text-sm">
@@ -77,10 +77,10 @@ export function HistoryChart({
   const latestValue = validPoints.at(-1)?.value ?? 0;
 
   return (
-    <div className="rounded-xl border p-4">
+    <div className="rounded-lg border p-4">
       <div className="mb-4 flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold">{title}</h2>
+          <h2 className="text-[14px] font-semibold tracking-tight">{title}</h2>
           <p className="text-muted-foreground text-sm">
             Latest: {formatValue(latestValue)}
           </p>
