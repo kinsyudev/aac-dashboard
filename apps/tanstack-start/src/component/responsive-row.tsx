@@ -24,8 +24,9 @@ export function ResponsiveRow({
   return (
     <div
       className={cn(
-        "flex min-w-0 flex-col gap-3 border-b py-3 last:border-b-0 sm:flex-row sm:items-center",
-        interactive && "hover:bg-muted/40 -mx-2 rounded-md px-2",
+        "flex min-w-0 flex-col gap-2 border-b py-2 text-[13px] last:border-b-0 sm:flex-row sm:items-center",
+        interactive &&
+          "hover:bg-accent/60 -mx-2 rounded-md px-2 transition-colors duration-100",
         className,
       )}
     >
@@ -33,7 +34,7 @@ export function ResponsiveRow({
       <div className="min-w-0 flex-1">
         <div className="font-medium">{primary}</div>
         {secondary ? (
-          <div className="text-muted-foreground text-sm">{secondary}</div>
+          <div className="text-muted-foreground text-[12px]">{secondary}</div>
         ) : null}
       </div>
       {value ? <div className="shrink-0 tabular-nums">{value}</div> : null}

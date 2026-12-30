@@ -142,7 +142,7 @@ function CostumePlannerLoadouts() {
 
   return (
     <div className="rounded-md border">
-      <table className="w-full text-sm">
+      <table className="w-full text-[12.5px] tabular-nums">
         <thead>
           <tr className="border-b">
             <th className="text-muted-foreground px-4 py-3 text-left font-medium">
@@ -399,7 +399,7 @@ function PriceOverrides() {
         <p className="text-muted-foreground text-sm">No price overrides set.</p>
       ) : (
         <div className="rounded-md border">
-          <table className="w-full text-sm">
+          <table className="w-full text-[12.5px] tabular-nums">
             <thead>
               <tr className="border-b">
                 <th className="text-muted-foreground px-4 py-3 text-left font-medium">
@@ -628,10 +628,10 @@ function ProficiencyEditor() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {PROFICIENCY_CATEGORIES.map(({ label, proficiencies }) => (
         <div key={label}>
-          <h3 className="text-muted-foreground mb-3 text-sm font-medium tracking-wide uppercase">
+          <h3 className="text-muted-foreground mb-3 text-[11.5px] font-medium">
             {label}
           </h3>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">

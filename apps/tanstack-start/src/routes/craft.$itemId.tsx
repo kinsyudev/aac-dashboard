@@ -394,7 +394,7 @@ function CraftPlanPage({ listId }: { listId?: string }) {
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-4">
       <PageHeading
         title={data.item.name}
         subtitle={`Craft Plan · ${data.item.category}`}

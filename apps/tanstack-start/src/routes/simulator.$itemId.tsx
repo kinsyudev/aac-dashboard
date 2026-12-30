@@ -1170,7 +1170,7 @@ function SimulatorDetail() {
     : null;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4">
       <PageHeading
         title={item.name}
         subtitle={`${equip.category} · ${equip.tier}${equip.piece ? ` · ${equip.piece}` : ""}`}
@@ -1313,7 +1313,9 @@ function SimulatorDetail() {
 
       {data.crafts.length > 0 && (
         <div className="flex flex-col gap-4">
-          <h2 className="text-xl font-semibold">Craft breakdown</h2>
+          <h2 className="text-[14px] font-semibold tracking-tight">
+            Craft breakdown
+          </h2>
           {selectedRecipe ? (
             <RecipePicker
               crafts={data.crafts}
@@ -1773,9 +1775,11 @@ function StrategySummaryCard({
       : `1/${result.variants} (${pct(result.successRate)})`;
 
   return (
-    <div className={`rounded-md border p-4 ${best ? "border-primary" : ""}`}>
+    <div
+      className={`bg-card rounded-lg border p-3.5 ${best ? "border-primary/50" : ""}`}
+    >
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h3 className="font-semibold">
+        <h3 className="text-[13px] font-semibold">
           {title}
           {best ? (
             <span className="text-primary ml-2 text-xs font-medium">
@@ -1783,7 +1787,9 @@ function StrategySummaryCard({
             </span>
           ) : null}
         </h3>
-        <span className="text-muted-foreground text-sm">{successLabel}</span>
+        <span className="text-muted-foreground text-[12px]">
+          {successLabel}
+        </span>
       </div>
       {result.glowingProcChance > 0 ? (
         <p className="text-muted-foreground mb-3 text-xs">
@@ -1792,7 +1798,7 @@ function StrategySummaryCard({
             : `Includes ${pct(result.glowingProcChance)} Glowing proc chance.`}
         </p>
       ) : null}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-3 border-t pt-3 lg:grid-cols-3 [&>*]:border-0 [&>*]:bg-transparent [&>*]:p-0">
         <StatCard
           label="EV / attempt"
           value={gold(result.expectedValueSalvage)}
@@ -1929,7 +1935,9 @@ function SimulationResults({
       </div>
 
       <div className="flex flex-col gap-3">
-        <h2 className="text-xl font-semibold">Salvage Loop details</h2>
+        <h2 className="text-[14px] font-semibold tracking-tight">
+          Salvage Loop details
+        </h2>
         <SalvageLoopDetails
           result={salvage}
           sealedUpgradeCostDetail={sealedUpgradeCostDetail}
@@ -1938,7 +1946,9 @@ function SimulationResults({
 
       {reseal.result && reseal.sealName ? (
         <div className="flex flex-col gap-3">
-          <h2 className="text-xl font-semibold">Reseal Loop details</h2>
+          <h2 className="text-[14px] font-semibold tracking-tight">
+            Reseal Loop details
+          </h2>
           <ResealLoopDetails
             result={reseal.result}
             sealedUpgradeCostDetail={sealedUpgradeCostDetail}

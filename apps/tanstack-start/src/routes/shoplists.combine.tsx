@@ -219,7 +219,7 @@ function CombinedShoppingListsContent({ listIds }: { listIds: string[] }) {
 
   return (
     <PageShell layout="wide">
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-4">
         <PageHeading
           title="Combined Shopping List"
           subtitle={`A read-only rollup of Materials still needed across ${data.lists.length.toLocaleString()} selected lists.`}

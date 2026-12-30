@@ -321,10 +321,10 @@ function TradePacksContent() {
   }, [packCount, selectedCalculation]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <section className="grid gap-4 rounded-md border p-4 lg:grid-cols-[1fr_1.1fr]">
         <div>
-          <h2 className="text-base font-semibold">Inputs</h2>
+          <h2 className="text-[13px] font-semibold">Inputs</h2>
           <p className="text-muted-foreground mt-1 text-sm">
             Values are in gold unless the label says labor. Commerce proficiency
             discounts both pack craft labor and the fixed 110 turn-in labor.
@@ -363,7 +363,7 @@ function TradePacksContent() {
 
       <section className="grid gap-4 rounded-md border p-4 lg:grid-cols-[1fr_1.4fr]">
         <div>
-          <h2 className="text-base font-semibold">Filters</h2>
+          <h2 className="text-[13px] font-semibold">Filters</h2>
           <p className="text-muted-foreground mt-1 text-sm">
             Rankings use the current filters and hide unavailable normal packs.
           </p>
@@ -431,7 +431,7 @@ function TradePacksContent() {
         </div>
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-2">
+      <section className="grid gap-4 xl:grid-cols-2">
         <RankingTable
           title="Best Silver/Labor"
           description="Top 10 by profit silver per labor."
@@ -446,7 +446,7 @@ function TradePacksContent() {
 
       <section className="rounded-md border p-4">
         <div className="mb-4 flex flex-col gap-1">
-          <h2 className="text-base font-semibold">Route Calculator</h2>
+          <h2 className="text-[13px] font-semibold">Route Calculator</h2>
           <p className="text-muted-foreground text-sm">
             Pick an origin, destination, pack, and count to inspect total
             revenue, cost, profit, labor, and silver per labor.
@@ -643,7 +643,7 @@ function RankingTable({
   return (
     <section className="rounded-md border">
       <div className="border-b p-4">
-        <h2 className="text-base font-semibold">{title}</h2>
+        <h2 className="text-[13px] font-semibold">{title}</h2>
         <p className="text-muted-foreground mt-1 text-sm">{description}</p>
       </div>
       <div
