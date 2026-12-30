@@ -32,6 +32,7 @@ import {
   RecipeLegend,
 } from "~/component/recipe-breakdown";
 import { StatusPage } from "~/component/status-page";
+import { authGateQueryOptions } from "~/lib/auth-gate";
 import {
   buildAutoPlan,
   computeManualCraftMetrics,
@@ -78,7 +79,9 @@ export const Route = createFileRoute("/shoplist")({
   }),
   loader: async ({ context, deps }) => {
     const { trpc, queryClient } = context;
-    await queryClient.fetchQuery(trpc.auth.requireMember.queryOptions());
+    await queryClient.fetchQuery(
+      trpc.auth.requireMember.queryOptions(undefined, authGateQueryOptions),
+    );
     if (deps.simItemId != null) {
       const data = await queryClient.fetchQuery(
         trpc.crafts.forItem.queryOptions(deps.simItemId),

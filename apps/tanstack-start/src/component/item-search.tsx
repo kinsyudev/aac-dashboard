@@ -34,6 +34,8 @@ export function SearchPageShell({
       <PageHeading title={title} subtitle={description} />
       <div className="flex flex-col gap-4">
         <Input
+          data-page-search
+          type="search"
           placeholder={placeholder}
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
@@ -100,9 +102,7 @@ export function RecentItemList({
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-muted-foreground text-xs font-semibold tracking-widest uppercase">
-        Recent
-      </p>
+      <p className="text-muted-foreground text-[11px] font-medium">Recent</p>
       <ul className="flex flex-col divide-y">
         {recents.map((item) => (
           <li key={item.id} className="flex items-center gap-3">
@@ -144,7 +144,7 @@ function ItemListRowContent({
 }) {
   return (
     <div
-      className={`hover:bg-muted/50 flex items-center gap-3 rounded-md px-2 py-2 transition-colors ${className ?? ""}`}
+      className={`hover:bg-accent flex items-center gap-3 rounded-md px-2 py-1.5 text-[13px] transition-colors duration-100 ${className ?? ""}`}
     >
       <ItemIcon icon={icon} name={name} size="md" />
       <span className="flex-1 font-medium">{name}</span>

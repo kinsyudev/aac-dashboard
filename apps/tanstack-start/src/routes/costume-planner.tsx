@@ -48,6 +48,7 @@ import {
   RecipeHeader,
   RecipeItemRow,
 } from "~/component/recipe-breakdown";
+import { authGateQueryOptions } from "~/lib/auth-gate";
 import {
   compareCurrentStrategy,
   getAvailableStatIds,
@@ -96,7 +97,10 @@ export const Route = createFileRoute("/costume-planner")({
   }),
   loader: async ({ context }) => {
     await context.queryClient.fetchQuery(
-      context.trpc.auth.requireMember.queryOptions(),
+      context.trpc.auth.requireMember.queryOptions(
+        undefined,
+        authGateQueryOptions,
+      ),
     );
     void context.queryClient.prefetchQuery(
       context.trpc.items.byExactNames.queryOptions(PRICE_LOOKUP_ITEM_NAMES),

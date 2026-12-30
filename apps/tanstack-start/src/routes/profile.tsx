@@ -20,6 +20,7 @@ import {
   PageShell,
 } from "~/component/page-composition";
 import { ProficiencyBadge } from "~/component/proficiency";
+import { authGateQueryOptions } from "~/lib/auth-gate";
 import { serializeCostumePlannerSearch } from "~/lib/costume-planner-state";
 import { getRank, PROFICIENCY_CATEGORIES } from "~/lib/proficiency";
 import { useTRPC } from "~/lib/trpc";
@@ -37,7 +38,9 @@ export const Route = createFileRoute("/profile")({
   }),
   loader: async ({ context }) => {
     const { trpc, queryClient } = context;
-    await queryClient.fetchQuery(trpc.auth.requireMember.queryOptions());
+    await queryClient.fetchQuery(
+      trpc.auth.requireMember.queryOptions(undefined, authGateQueryOptions),
+    );
     void queryClient.prefetchQuery(
       trpc.profile.getPriceOverrides.queryOptions(),
     );
