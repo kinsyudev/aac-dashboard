@@ -14,6 +14,7 @@ import { Checkbox } from "@acme/ui/checkbox";
 import { Input } from "@acme/ui/input";
 import { toast } from "@acme/ui/toast";
 
+import type { RecipeOption } from "~/component/material-recipe-picker";
 import type { ProficiencyMap } from "~/lib/proficiency";
 import type {
   ResealLoopSimulationResult,
@@ -21,9 +22,11 @@ import type {
   SimulationResult,
 } from "~/lib/simulator";
 import type { SimulatorTarget } from "~/lib/simulator-catalog";
+import type { MaterialRecipeChoices } from "~/lib/simulator-recipe-preferences";
 import type { CraftModeMap, SimulationChain } from "~/lib/simulator-upgrade";
 import { InlineState } from "~/component/inline-state";
 import { ItemIcon } from "~/component/item-icon";
+import { MaterialRecipePicker } from "~/component/material-recipe-picker";
 import { PageHeading, PageShell } from "~/component/page-composition";
 import { CraftModeToggle } from "~/component/recipe-breakdown";
 import { StatCard } from "~/component/stat-card";
@@ -45,7 +48,9 @@ import {
 import { getSimulatorTargetByItemId } from "~/lib/simulator-catalog";
 import { parsePriceOverrideInput } from "~/lib/simulator-price-override";
 import {
+  applyMaterialRecipeChoices,
   pickPreferredSimulatorRecipe,
+  useMaterialRecipeChoices,
   useSimulatorCraftModePreferences,
   useSimulatorRecipePreferences,
 } from "~/lib/simulator-recipe-preferences";
@@ -490,7 +495,20 @@ function serializeCraftModes(modes: CraftModeMap): string | undefined {
 function SimulatorDetail() {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const data = Route.useLoaderData();
+  const loaderData = Route.useLoaderData();
+  const { choices: materialRecipes, setMaterialRecipe } =
+    useMaterialRecipeChoices();
+  // Recipes picked by hand for materials narrow the recipe lists, so every cost below follows them.
+  const data = useMemo(
+    () => ({
+      ...loaderData,
+      subcraftsByItemId: applyMaterialRecipeChoices(
+        loaderData.subcraftsByItemId,
+        materialRecipes,
+      ),
+    }),
+    [loaderData, materialRecipes],
+  );
   const { proficiencyMap, overrideMap } = useUserData();
   const simulatorTarget = useMemo(
     () => getSimulatorTargetByItemId(data.item.id),
@@ -562,11 +580,38 @@ function SimulatorDetail() {
     ...trpc.crafts.forItem.queryOptions(manaSealItem?.id ?? -1),
     enabled: manaSealItem?.id != null,
   });
-  const manaSealPriceMap: PriceMap = useMemo(
-    () => new Map(manaSealCraftQuery.data?.prices.map((p) => [p.itemId, p])),
-    [manaSealCraftQuery.data],
+  const manaSealCraftData = useMemo(
+    () =>
+      manaSealCraftQuery.data
+        ? {
+            ...manaSealCraftQuery.data,
+            subcraftsByItemId: applyMaterialRecipeChoices(
+              manaSealCraftQuery.data.subcraftsByItemId,
+              materialRecipes,
+            ),
+          }
+        : undefined,
+    [manaSealCraftQuery.data, materialRecipes],
   );
-  const { ayanadItem, ayanadCraftData } = useAyanadUpgradeData(data.item.name);
+  const manaSealPriceMap: PriceMap = useMemo(
+    () => new Map(manaSealCraftData?.prices.map((p) => [p.itemId, p])),
+    [manaSealCraftData],
+  );
+  const { ayanadItem, ayanadCraftData: rawAyanadCraftData } =
+    useAyanadUpgradeData(data.item.name);
+  const ayanadCraftData = useMemo(
+    () =>
+      rawAyanadCraftData
+        ? {
+            ...rawAyanadCraftData,
+            subcraftsByItemId: applyMaterialRecipeChoices(
+              rawAyanadCraftData.subcraftsByItemId,
+              materialRecipes,
+            ),
+          }
+        : null,
+    [rawAyanadCraftData, materialRecipes],
+  );
   const ayanadPriceMap: PriceMap = useMemo(
     () => new Map(ayanadCraftData?.prices.map((p) => [p.itemId, p])),
     [ayanadCraftData],
@@ -624,24 +669,18 @@ function SimulatorDetail() {
   ]);
   const ayanadSubcraftMap = ayanadCraftData?.subcraftsByItemId;
   const manaSealCraft = useMemo(() => {
-    if (!manaSealCraftQuery.data?.crafts.length || manaSealItem == null) {
+    if (!manaSealCraftData?.crafts.length || manaSealItem == null) {
       return null;
     }
     return pickCheapestCraftForItem(
-      manaSealCraftQuery.data.crafts,
+      manaSealCraftData.crafts,
       manaSealItem.id,
-      manaSealCraftQuery.data.subcraftsByItemId,
+      manaSealCraftData.subcraftsByItemId,
       manaSealPriceMap,
       overrideMap,
       modes,
     );
-  }, [
-    manaSealCraftQuery.data,
-    manaSealItem,
-    manaSealPriceMap,
-    modes,
-    overrideMap,
-  ]);
+  }, [manaSealCraftData, manaSealItem, manaSealPriceMap, modes, overrideMap]);
 
   // Gold per labor that buy-vs-craft picks trade against. It follows the best strategy's own silver per
   // labor (Dinkelbach iteration, settled over a few renders), so the defaults maximize silver per labor.
@@ -664,7 +703,7 @@ function SimulatorDetail() {
     ];
     const subcraftMap = {
       ...data.subcraftsByItemId,
-      ...(manaSealCraftQuery.data?.subcraftsByItemId ?? {}),
+      ...(manaSealCraftData?.subcraftsByItemId ?? {}),
       ...(ayanadCraftData?.subcraftsByItemId ?? {}),
     };
     const prices = new Map([
@@ -687,7 +726,7 @@ function SimulatorDetail() {
     preferredMainCraft,
     proficiencyMap,
     manaSealCraft,
-    manaSealCraftQuery.data,
+    manaSealCraftData,
     manaSealPriceMap,
     priceMap,
     overrideMap,
@@ -876,7 +915,7 @@ function SimulatorDetail() {
         unsupportedReason: `No craft data found for ${manaSealName}.`,
       };
     } else {
-      const sealSubcraftMap = manaSealCraftQuery.data?.subcraftsByItemId ?? {};
+      const sealSubcraftMap = manaSealCraftData?.subcraftsByItemId ?? {};
       const manaSealCost = getCraftEntryUnitCost(
         manaSealCraft,
         manaSealItem.id,
@@ -955,7 +994,7 @@ function SimulatorDetail() {
     ayanadSubcraftMap,
     upgradePriceMap,
     manaSealCraft,
-    manaSealCraftQuery.data,
+    manaSealCraftData,
     manaSealItem,
     manaSealName,
     manaSealPriceMap,
@@ -1337,6 +1376,9 @@ function SimulatorDetail() {
               overrideMap={overrideMap}
               proficiencyMap={proficiencyMap}
               subcraftMap={data.subcraftsByItemId}
+              recipeOptionsMap={loaderData.subcraftsByItemId}
+              materialRecipes={materialRecipes}
+              setMaterialRecipe={setMaterialRecipe}
               modes={effectiveModes}
               setModes={setCraftModePreference}
               onSavePriceOverride={(itemId, price) =>
@@ -1385,6 +1427,10 @@ interface BreakdownContext {
   overrideMap: OverrideMap;
   proficiencyMap: ProficiencyMap;
   subcraftMap: SubcraftMap;
+  /** Every recipe of each material, before recipes picked by hand narrow subcraftMap. */
+  recipeOptionsMap: SubcraftMap;
+  materialRecipes: MaterialRecipeChoices;
+  setMaterialRecipe: (itemId: number, craftId: number | null) => void;
   modes: CraftModeMap;
   setModes: (itemId: number, mode: CraftMode) => void;
   onSavePriceOverride: (itemId: number, price: number) => void;
@@ -1547,6 +1593,9 @@ function BreakdownRows({
     overrideMap,
     proficiencyMap,
     subcraftMap,
+    recipeOptionsMap,
+    materialRecipes,
+    setMaterialRecipe,
     modes,
     setModes,
     onSavePriceOverride,
@@ -1657,6 +1706,21 @@ function BreakdownRows({
                     </span>
                   ) : null}
                 </span>
+                {crafting &&
+                subEntry &&
+                (recipeOptionsMap[item.id]?.length ?? 0) > 1 ? (
+                  <MaterialRecipePicker
+                    itemName={item.name}
+                    options={buildRecipeOptions(
+                      item.id,
+                      recipeOptionsMap[item.id] ?? [],
+                      context,
+                    )}
+                    activeCraftId={subEntry.craft.id}
+                    manual={materialRecipes[item.id] === subEntry.craft.id}
+                    onSelect={(craftId) => setMaterialRecipe(item.id, craftId)}
+                  />
+                ) : null}
                 {crafting && subEntry ? (
                   <CraftMeta
                     craft={subEntry.craft}
@@ -1769,6 +1833,63 @@ function BreakdownRows({
         );
       })}
     </>
+  );
+}
+
+/** Every recipe of a material with its cost under the current choices, cheapest first. */
+function buildRecipeOptions(
+  itemId: number,
+  entries: CraftEntry[],
+  context: BreakdownContext,
+): RecipeOption[] {
+  const { subcraftMap, priceMap, overrideMap, proficiencyMap, modes } = context;
+  return (
+    entries
+      .map((entry) => ({
+        craftId: entry.craft.id,
+        name: entry.craft.name,
+        proficiency: entry.craft.proficiency,
+        labor:
+          entry.craft.labor > 0
+            ? getDiscountedLabor(
+                entry.craft.labor,
+                entry.craft.proficiency,
+                proficiencyMap,
+              )
+            : 0,
+        produced:
+          entry.products.find((product) => product.item.id === itemId)
+            ?.amount ?? 1,
+        unitCost: getCraftEntryUnitCost(
+          entry,
+          itemId,
+          subcraftMap,
+          priceMap,
+          overrideMap,
+          modes,
+        ),
+        ingredients: entry.materials.map(({ item, amount }) => ({
+          item,
+          amount,
+          // Same rule getCraftEntryUnitCost uses, so the preview adds up to the recipe's cost.
+          unitCost:
+            subcraftMap[item.id]?.length &&
+            (modes[item.id] ?? "craft") === "craft" &&
+            !isForcedAuctionHouseMaterial(item) &&
+            item.id !== itemId
+              ? deepCraftCost(
+                  item.id,
+                  subcraftMap,
+                  priceMap,
+                  overrideMap,
+                  modes,
+                  new Set([itemId]),
+                )
+              : getItemPrice(item.id, priceMap, overrideMap),
+        })),
+      }))
+      // Ties break on the smaller batch, as pickCheapestCraft does, so "Cheapest" matches Auto.
+      .sort((a, b) => a.unitCost - b.unitCost || a.produced - b.produced)
   );
 }
 

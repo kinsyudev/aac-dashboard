@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 
 import type { SimulatorWispKey } from "./simulator-catalog";
 
@@ -236,4 +236,115 @@ export function useSimulatorCraftModePreferences(wispKey: SimulatorWispKey) {
   );
 
   return { modes, setCraftModePreference };
+}
+
+export const SIMULATOR_MATERIAL_RECIPES_STORAGE_KEY =
+  "simulator:material-recipes:v1";
+
+/** Recipe picked by hand for a crafted material, keyed by item id. Missing means "Auto" (cheapest). */
+export type MaterialRecipeChoices = Partial<Record<number, number>>;
+
+export function parseMaterialRecipeChoices(
+  value: string | null,
+): MaterialRecipeChoices {
+  if (!value) return {};
+
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return {};
+    }
+
+    return Object.fromEntries(
+      Object.entries(parsed as Record<string, unknown>)
+        .map(([itemId, craftId]) => [Number(itemId), Number(craftId)] as const)
+        .filter(
+          ([itemId, craftId]) =>
+            Number.isInteger(itemId) && Number.isInteger(craftId),
+        ),
+    );
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Narrows each material's recipe list to the one picked by hand, so every cost, labor and
+ * buy-vs-craft calculation that picks "the cheapest" recipe uses the chosen one instead.
+ * A choice that no longer matches a recipe of that item is ignored.
+ */
+export function applyMaterialRecipeChoices<T extends { craft: { id: number } }>(
+  subcraftMap: Record<number, T[]>,
+  choices: MaterialRecipeChoices,
+): Record<number, T[]> {
+  let next: Record<number, T[]> | null = null;
+
+  for (const [rawItemId, craftId] of Object.entries(choices)) {
+    const itemId = Number(rawItemId);
+    const entries = subcraftMap[itemId];
+    if (!entries || entries.length < 2) continue;
+    const chosen = entries.find((entry) => entry.craft.id === craftId);
+    if (!chosen) continue;
+    next ??= { ...subcraftMap };
+    next[itemId] = [chosen];
+  }
+
+  return next ?? subcraftMap;
+}
+
+const EMPTY_CHOICES: MaterialRecipeChoices = {};
+let cachedChoices: MaterialRecipeChoices | null = null;
+const choiceListeners = new Set<() => void>();
+
+function readMaterialRecipeChoices(): MaterialRecipeChoices {
+  if (cachedChoices) return cachedChoices;
+  try {
+    cachedChoices = parseMaterialRecipeChoices(
+      localStorage.getItem(SIMULATOR_MATERIAL_RECIPES_STORAGE_KEY),
+    );
+  } catch {
+    cachedChoices = EMPTY_CHOICES;
+  }
+  return cachedChoices;
+}
+
+function subscribeMaterialRecipeChoices(listener: () => void) {
+  choiceListeners.add(listener);
+  return () => {
+    choiceListeners.delete(listener);
+  };
+}
+
+/**
+ * Recipes picked by hand for materials, shared across simulator pages. The server renders with no
+ * choices and the client switches to the saved ones after hydration, so the markup always matches.
+ */
+export function useMaterialRecipeChoices() {
+  const choices = useSyncExternalStore(
+    subscribeMaterialRecipeChoices,
+    readMaterialRecipeChoices,
+    () => EMPTY_CHOICES,
+  );
+
+  /** Pass null to go back to Auto (cheapest recipe). */
+  const setMaterialRecipe = useCallback(
+    (itemId: number, craftId: number | null) => {
+      const next = { ...readMaterialRecipeChoices() };
+      if (craftId == null) delete next[itemId];
+      else next[itemId] = craftId;
+      cachedChoices = next;
+      try {
+        localStorage.setItem(
+          SIMULATOR_MATERIAL_RECIPES_STORAGE_KEY,
+          JSON.stringify(next),
+        );
+      } catch {
+        // localStorage can be unavailable in private or SSR-like environments.
+      }
+      for (const listener of choiceListeners) listener();
+    },
+    [],
+  );
+
+  return { choices, setMaterialRecipe };
 }

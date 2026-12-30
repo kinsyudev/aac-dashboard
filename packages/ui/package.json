@@ -17,6 +17,7 @@
     "./input": "./src/input.tsx",
     "./kbd": "./src/kbd.tsx",
     "./label": "./src/label.tsx",
+    "./popover": "./src/popover.tsx",
     "./progress": "./src/progress.tsx",
     "./scroll-area": "./src/scroll-area.tsx",
     "./select": "./src/select.tsx",
