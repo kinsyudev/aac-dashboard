@@ -1,9 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowRight } from "lucide-react";
 
+import { KbdGroup } from "@acme/ui/kbd";
+
+import type { NavPath } from "~/lib/navigation";
 import { authClient } from "~/auth/client";
 import { PageShell } from "~/component/page-composition";
+import { useModKeyLabel } from "~/lib/hotkeys";
 import { buildMetaTags, getAppName } from "~/lib/metadata";
+import { canSeeNavItem, NAV_ITEMS } from "~/lib/navigation";
 import { useTRPC } from "~/lib/trpc";
 
 const APP_NAME = getAppName();
@@ -17,110 +23,96 @@ export const Route = createFileRoute("/")({
   component: HomePage,
 });
 
+const TOOL_DESCRIPTIONS: Partial<Record<NavPath, string>> = {
+  "/craft":
+    "Search recipes, inspect materials, and move straight into an item breakdown.",
+  "/item":
+    "Browse item data, inspect price history, and trace the recipes that make or consume each item.",
+  "/trade-packs":
+    "Compare trade pack routes, larder costs and turn-in rewards per labor.",
+  "/costume-planner":
+    "Plan costume and undergarment stat routes, expected reroll costs, and restart decisions.",
+  "/simulator":
+    "Model sealed craft chains and compare margins before spending labor or gold.",
+  "/regrade": "Estimate regrade costs and odds before you commit scrolls.",
+  "/shoplists":
+    "Track ingredient runs, duplicate shared lists, and keep collaboration in one place.",
+  "/profile":
+    "Set proficiencies and material overrides so every result reflects your account.",
+};
+
 function HomePage() {
+  const modKey = useModKeyLabel();
   const { data: session } = authClient.useSession();
   const trpc = useTRPC();
   const { data: viewer } = useQuery(trpc.auth.getViewer.queryOptions());
+  const tools = NAV_ITEMS.filter(
+    (item) => item.to !== "/" && canSeeNavItem(item, viewer),
+  );
+  // Signed-out visitors still see what the dashboard offers.
+  const shownTools =
+    tools.length > 0
+      ? tools
+      : NAV_ITEMS.filter((item) => item.access === "member");
 
   return (
     <PageShell layout="landing">
-      <div className="flex flex-col gap-12">
-        <section className="flex flex-col gap-4">
-          <p className="text-primary text-sm font-semibold tracking-[0.2em] uppercase">
-            ArcheAge Classic Tools
-          </p>
-          <div className="flex max-w-3xl flex-col gap-3">
-            <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
-              Plan crafts, compare margins, and keep your material runs
-              organized.
-            </h1>
-            <p className="text-muted-foreground text-base sm:text-lg">
-              Use the craft explorer, profitability simulator, and shared
-              shopping lists without bouncing between pages that feel
-              disconnected.
-            </p>
-          </div>
-          <p className="text-muted-foreground text-sm">
-            {session
-              ? `Connected as ${session.user.name}.`
-              : "Sign in with Discord to access member tools and save profile pricing."}
-          </p>
-        </section>
+      <section className="flex flex-col gap-3 pt-4 sm:pt-10">
+        <p className="text-muted-foreground text-[13px] font-medium">
+          ArcheAge Classic Tools
+        </p>
+        <h1 className="max-w-2xl text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+          Plan crafts, compare margins, and keep your material runs organized.
+        </h1>
+        <p className="text-muted-foreground max-w-2xl text-[15px] text-pretty">
+          {session
+            ? `Connected as ${session.user.name}. `
+            : "Sign in with Discord to access member tools and save profile pricing. "}
+          Press <KbdGroup keys={[modKey, "K"]} className="align-[-2px]" /> to
+          jump anywhere, or <KbdGroup keys={["?"]} className="align-[-2px]" />{" "}
+          for every shortcut.
+        </p>
+      </section>
 
-        <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
-          <DashboardCard
-            title="Craft"
-            description="Search recipes, inspect materials, and move straight into an item breakdown."
-            to="/craft"
-            cta="Open craft search"
-          />
-          <DashboardCard
-            title="Items"
-            description="Browse item data, inspect price history, and trace the recipes that make or consume each item."
-            to="/item"
-            cta="Browse items"
-          />
-          <DashboardCard
-            title="Costume Planner"
-            description="Plan costume and undergarment stat routes, expected reroll costs, and restart decisions."
-            to="/costume-planner"
-            cta="Plan a costume"
-          />
-          {viewer?.canAccessAdmin ? (
-            <DashboardCard
-              title="Simulator"
-              description="Model sealed craft chains and compare margins before spending labor or gold."
-              to="/simulator"
-              cta="Run simulations"
-            />
-          ) : null}
-          <DashboardCard
-            title="Shopping Lists"
-            description="Track ingredient runs, duplicate shared lists, and keep collaboration in one place."
-            to="/shoplists"
-            cta="View lists"
-          />
-          <DashboardCard
-            title="Profile"
-            description="Set proficiencies and material overrides so every result reflects your account."
-            to="/profile"
-            cta="Edit profile"
-          />
-        </section>
-      </div>
+      <section aria-labelledby="home-tools" className="flex flex-col gap-2">
+        <h2
+          id="home-tools"
+          className="text-muted-foreground px-3 text-[11px] font-medium"
+        >
+          Tools
+        </h2>
+        <ul className="bg-card divide-y overflow-hidden rounded-lg border shadow-xs">
+          {shownTools.map((item) => (
+            <li key={item.to}>
+              <Link
+                to={item.to}
+                className="hover:bg-accent group flex items-center gap-3 px-3 py-3 transition-colors duration-100 sm:px-4"
+              >
+                <span className="bg-muted text-muted-foreground group-hover:text-foreground flex size-8 shrink-0 items-center justify-center rounded-md border transition-colors duration-100">
+                  <item.icon className="size-4" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13px] font-medium">
+                    {item.label}
+                  </span>
+                  <span className="text-muted-foreground block truncate text-[13px]">
+                    {TOOL_DESCRIPTIONS[item.to]}
+                  </span>
+                </span>
+                <KbdGroup
+                  keys={["G", item.goKey.toUpperCase()]}
+                  sequence
+                  className="hidden shrink-0 opacity-70 group-hover:opacity-100 sm:inline-flex"
+                />
+                <ArrowRight
+                  className="text-muted-foreground size-4 shrink-0 transition-transform duration-100 group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
     </PageShell>
-  );
-}
-
-function DashboardCard({
-  cta,
-  description,
-  title,
-  to,
-}: {
-  cta: string;
-  description: string;
-  title: string;
-  to:
-    | "/craft"
-    | "/item"
-    | "/costume-planner"
-    | "/simulator"
-    | "/shoplists"
-    | "/profile";
-}) {
-  return (
-    <Link
-      to={to}
-      className="group from-background to-muted/40 hover:border-primary/50 hover:bg-muted/40 flex min-h-52 flex-col rounded-2xl border bg-linear-to-br p-6 transition-colors"
-    >
-      <div className="flex flex-1 flex-col gap-3">
-        <h2 className="text-xl font-semibold">{title}</h2>
-        <p className="text-muted-foreground text-sm leading-6">{description}</p>
-      </div>
-      <span className="text-sm font-medium underline-offset-4 group-hover:underline">
-        {cta}
-      </span>
-    </Link>
   );
 }
