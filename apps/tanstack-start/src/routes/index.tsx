@@ -61,7 +61,7 @@ function HomePage() {
         <p className="text-muted-foreground text-[13px] font-medium">
           ArcheAge Classic Tools
         </p>
-        <h1 className="max-w-xl text-2xl font-semibold tracking-tight text-balance sm:text-[28px] sm:leading-tight">
+        <h1 className="max-w-lg text-xl font-semibold tracking-tight text-balance sm:text-[22px] sm:leading-tight">
           Plan crafts, compare margins, and keep your material runs organized.
         </h1>
         <p className="text-muted-foreground max-w-2xl text-sm text-pretty">
@@ -86,16 +86,16 @@ function HomePage() {
             <li key={item.to}>
               <Link
                 to={item.to}
-                className="hover:bg-accent group flex items-center gap-3 px-3 py-2 transition-colors duration-100 sm:px-4"
+                className="hover:bg-accent group flex items-center gap-2.5 px-3 py-1.5 transition-colors duration-100 sm:px-4"
               >
-                <span className="bg-muted text-muted-foreground group-hover:text-foreground flex size-7 shrink-0 items-center justify-center rounded-md border transition-colors duration-100">
+                <span className="bg-muted text-muted-foreground group-hover:text-foreground flex size-6 shrink-0 items-center justify-center rounded-md border transition-colors duration-100">
                   <item.icon className="size-3.5" aria-hidden="true" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-medium">
+                  <span className="block text-[13px] leading-5 font-medium">
                     {item.label}
                   </span>
-                  <span className="text-muted-foreground block truncate text-[13px]">
+                  <span className="text-muted-foreground block truncate text-[12px] leading-4">
                     {TOOL_DESCRIPTIONS[item.to]}
                   </span>
                 </span>
